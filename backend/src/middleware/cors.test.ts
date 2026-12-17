@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 const ORIGINS = [
-  "https://personal-os.vercel.app",
+  "https://personal-os-kappa-orpin.vercel.app",
   "capacitor://localhost",
   "https://localhost",
   "http://localhost:5173",
@@ -33,7 +33,7 @@ function preflight(origin: string) {
 }
 
 describe("CORS", () => {
-  it.each(["capacitor://localhost", "https://localhost", "https://personal-os.vercel.app"])(
+  it.each(["capacitor://localhost", "https://localhost", "https://personal-os-kappa-orpin.vercel.app"])(
     "acepta el preflight desde %s",
     async (origin) => {
       const response = await preflight(origin);

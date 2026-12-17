@@ -152,10 +152,10 @@ tipos, los tests y el build de `backend/` y `app/`, y las pruebas de `scripts/mi
 
 Vercel despliega desde `main`, en dos proyectos del mismo equipo:
 
-| Proyecto          | Carpeta    | URL                                   | Qué sirve                                 |
-| ----------------- | ---------- | ------------------------------------- | ----------------------------------------- |
-| `personal-os-api` | `backend/` | https://personal-os-api-mu.vercel.app | La API: una sola función, `api/index.mjs` |
-| `personal-os`     | `app/`     | https://personal-os.vercel.app        | La web estática (pendiente de desplegar)  |
+| Proyecto          | Carpeta    | URL                                        | Qué sirve                                 |
+| ----------------- | ---------- | ------------------------------------------ | ----------------------------------------- |
+| `personal-os-api` | `backend/` | https://personal-os-api-mu.vercel.app      | La API: una sola función, `api/index.mjs` |
+| `personal-os`     | `app/`     | https://personal-os-kappa-orpin.vercel.app | La web estática (pendiente de desplegar)  |
 
 - La API corre en la región `iad1`, la misma que la base (`us-east-1`), y usa
   `DATABASE_URL` con el **pooler en modo transacción** (puerto 6543).

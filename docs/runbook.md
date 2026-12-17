@@ -12,12 +12,12 @@ Vercel y Supabase, en tu gestor de contraseñas y, para desarrollo, en `.env` / 
 
 ## 1. Piezas y dónde se gestionan
 
-| Pieza                | Dónde                                                              | Datos                                                                 |
-| -------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| API                  | Vercel, proyecto `personal-os-api` (equipo `omercado05s-projects`) | Raíz `backend/`, región `iad1`, https://personal-os-api-mu.vercel.app |
-| Web                  | Vercel, proyecto `personal-os` (mismo equipo)                      | Raíz `app/`, https://personal-os.vercel.app (pendiente de desplegar)  |
-| Base de datos y Auth | Supabase, proyecto `personal-os`                                   | Ref `fqzmqlexdnjsaiowrtza`, región `us-east-1`                        |
-| APK                  | GitHub Actions, workflow `APK` (manual)                            | Artefacto `personal-os-apk`                                           |
+| Pieza                | Dónde                                                              | Datos                                                                            |
+| -------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| API                  | Vercel, proyecto `personal-os-api` (equipo `omercado05s-projects`) | Raíz `backend/`, región `iad1`, https://personal-os-api-mu.vercel.app            |
+| Web                  | Vercel, proyecto `personal-os` (mismo equipo)                      | Raíz `app/`, https://personal-os-kappa-orpin.vercel.app (pendiente de desplegar) |
+| Base de datos y Auth | Supabase, proyecto `personal-os`                                   | Ref `fqzmqlexdnjsaiowrtza`, región `us-east-1`                                   |
+| APK                  | GitHub Actions, workflow `APK` (manual)                            | Artefacto `personal-os-apk`                                                      |
 
 Despliegue: Vercel construye y publica cada push a `main` en los dos proyectos. Las ramas y los
 PR generan despliegues de vista previa.

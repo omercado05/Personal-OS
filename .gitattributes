@@ -1,0 +1,2 @@
+# Las migraciones se versionan con LF: Prisma guarda su checksum y un CRLF lo cambiaría.
+backend/prisma/migrations/**/*.sql text eol=lf

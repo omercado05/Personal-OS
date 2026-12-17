@@ -62,3 +62,5 @@ frontend/playwright-report/
 # Privado del usuario (secretos y backups) y prototipos descartables
 project/
 prototipos/
+
+.vercel

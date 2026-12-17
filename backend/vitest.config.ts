@@ -12,7 +12,7 @@ export default defineConfig({
     env: {
       NODE_ENV: "test",
       LOG_LEVEL: "silent",
-      DATABASE_URL: "mysql://test:test@127.0.0.1:3306/personal_os_test",
+      DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/personal_os_test",
       HEXCLAVE_API_URL: "http://localhost:8102",
       HEXCLAVE_INTERNAL_API_URL: "http://hexclave-server:8102",
       HEXCLAVE_PROJECT_ID: "test-project",

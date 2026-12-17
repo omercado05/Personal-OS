@@ -1,4 +1,4 @@
-// Prisma schema — Personal OS (MySQL 8).
+// Prisma schema — Personal OS (Postgres en Supabase).
 // Documentación del modelo: DEVELOPMENT_PLAN.md §6.
 //
 // Prisma 7: el generador `prisma-client` (Rust-free) exige `output` y el cliente
@@ -10,14 +10,14 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
-/// Tabla ligera sincronizada de forma perezosa desde el JWT de Hexclave.
-/// `stack_user_id` = claim `sub`.
+/// Tabla ligera sincronizada de forma perezosa desde el JWT de Supabase Auth.
+/// `auth_user_id` = claim `sub` (UUID del usuario en Supabase).
 model User {
   id          BigInt   @id @default(autoincrement())
-  stackUserId String   @unique @map("stack_user_id") @db.VarChar(255)
+  authUserId  String   @unique @map("auth_user_id") @db.Uuid
   email       String?  @db.VarChar(320)
   displayName String?  @map("display_name") @db.VarChar(255)
   createdAt   DateTime @default(now()) @map("created_at")

@@ -8,7 +8,7 @@ import { z } from "zod";
  * del payload. Ver `DEVELOPMENT_PLAN.md` §8.3.
  */
 export const accessTokenClaimsSchema = z.object({
-  /** Identificador del usuario (`stack_user_id`). */
+  /** Identificador del usuario (`auth_user_id`). */
   sub: z.string().min(1),
   // Hexclave puede emitir estos claims como `null`; los normalizamos a `undefined`.
   email: z

@@ -19,7 +19,7 @@ export interface UserRepository {
 export function createUserRepository(): UserRepository {
   return {
     async syncFromClaims(claims: AccessTokenClaims): Promise<UserRecord> {
-      const existing = await prisma.user.findUnique({ where: { stackUserId: claims.sub } });
+      const existing = await prisma.user.findUnique({ where: { authUserId: claims.sub } });
       if (existing) {
         return existing;
       }
@@ -27,7 +27,7 @@ export function createUserRepository(): UserRepository {
       try {
         return await prisma.user.create({
           data: {
-            stackUserId: claims.sub,
+            authUserId: claims.sub,
             email: claims.email ?? null,
             displayName: claims.name ?? null,
           },
@@ -36,7 +36,7 @@ export function createUserRepository(): UserRepository {
         // Condición de carrera: otra petición concurrente creó la fila primero.
         // Volvemos a leerla; si tampoco existe, propagamos el error original.
         const createdByRace = await prisma.user.findUnique({
-          where: { stackUserId: claims.sub },
+          where: { authUserId: claims.sub },
         });
         if (createdByRace) {
           return createdByRace;

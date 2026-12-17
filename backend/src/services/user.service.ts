@@ -8,7 +8,7 @@ import {
 /** Usuario autenticado, ya sincronizado con la tabla `users`. */
 export interface AuthenticatedUser {
   id: bigint;
-  stackUserId: string;
+  authUserId: string;
   email: string | null;
   displayName: string | null;
 }
@@ -21,7 +21,7 @@ export interface UserService {
 function toAuthenticatedUser(record: UserRecord): AuthenticatedUser {
   return {
     id: record.id,
-    stackUserId: record.stackUserId,
+    authUserId: record.authUserId,
     email: record.email,
     displayName: record.displayName,
   };

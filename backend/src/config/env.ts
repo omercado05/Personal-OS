@@ -37,8 +37,8 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .min(1, "DATABASE_URL es obligatoria")
-    .refine((value) => value.startsWith("mysql://"), {
-      message: "DATABASE_URL debe usar el esquema mysql://",
+    .refine((value) => /^postgres(ql)?:\/\//.test(value), {
+      message: "DATABASE_URL debe usar el esquema postgresql://",
     }),
 
   // CORS

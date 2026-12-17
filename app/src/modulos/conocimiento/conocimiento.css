@@ -1,0 +1,200 @@
+/*
+ * Estilos compartidos por las pantallas de Conocimiento. Solo tokens de «Órbita»; las
+ * tarjetas copian las del prototipo (borde de vidrio y franja de color a la izquierda).
+ */
+.conocimiento {
+  --c: var(--notas);
+}
+
+.conocimiento__contenido {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 26px 22px 32px;
+}
+
+.conocimiento__subtitulo {
+  margin: 0;
+  color: var(--tenue);
+  font-size: 12px;
+}
+
+.conocimiento__titulo {
+  margin: 2px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.conocimiento__cabecera {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+/* Botones y enlaces con forma de botón: 44 px como mínimo y foco visible (global). */
+.conocimiento__boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tactil-min);
+  min-width: var(--tactil-min);
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.conocimiento__boton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.conocimiento__boton--sutil {
+  border-color: var(--linea);
+  background: transparent;
+}
+
+.conocimiento__boton--peligro {
+  border-color: color-mix(in srgb, var(--alerta) 60%, transparent);
+  background: color-mix(in srgb, var(--alerta) 12%, transparent);
+}
+
+.conocimiento__boton ion-icon {
+  font-size: 18px;
+}
+
+.conocimiento__tarjeta {
+  position: relative;
+  display: block;
+  margin-bottom: 12px;
+  padding: 14px 16px 14px 18px;
+  overflow: hidden;
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--texto) 5%, transparent),
+    color-mix(in srgb, var(--texto) 1%, transparent)
+  );
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.conocimiento__tarjeta::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c);
+  box-shadow: 0 0 12px var(--c);
+}
+
+.conocimiento__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--c);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.conocimiento__meta em {
+  color: var(--tenue);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.conocimiento__etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conocimiento__etiqueta {
+  padding: 2px 8px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--tenue);
+  font-size: 12px;
+}
+
+/* Avisos de vacío, error y sin conexión. */
+.conocimiento__aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  border: 1px dashed var(--linea);
+  border-radius: 18px;
+  color: var(--tenue);
+}
+
+.conocimiento__aviso p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.conocimiento__aviso strong {
+  color: var(--texto);
+}
+
+.conocimiento__aviso--error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--alerta) 60%, transparent);
+  background: color-mix(in srgb, var(--alerta) 8%, transparent);
+}
+
+/* Esqueleto de carga: bloques que laten despacio (sin animación con movimiento reducido). */
+.conocimiento__hueso {
+  height: 78px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--texto) 5%, transparent);
+  animation: conocimiento-late 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes conocimiento-late {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conocimiento__hueso {
+    animation: none;
+  }
+}
+
+.conocimiento__solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

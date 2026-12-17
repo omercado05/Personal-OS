@@ -8,11 +8,14 @@ import { createApp } from "vue";
 
 import App from "./App.vue";
 import { CLAVE_DEPENDENCIAS, crearDependencias } from "./dependencias";
+import { fuenteCicloNativa } from "./infraestructura/ciclo-nativo";
 import { MODULOS } from "./modulos/registro";
 import { conectarExpiracion, crearRouter } from "./router";
 import { CLAVE_AUTH } from "./ui/acceso/claves";
 import { crearGuardiaSesion } from "./ui/acceso/guardia";
+import { registrarFuenteCiclo } from "./ui/animacion/ciclo-app";
 import { configurarAnimaciones } from "./ui/animacion/preferencia";
+import { raicesDeNavegacion, registrarBotonAtras } from "./ui/shell/boton-atras";
 
 /* CSS base de Ionic (requerido) */
 import "@ionic/vue/css/core.css";
@@ -42,8 +45,14 @@ function arrancar(): void {
 
   const router = crearRouter(MODULOS, crearGuardiaSesion(deps.auth));
   conectarExpiracion(deps.auth, router);
+  registrarBotonAtras(router, raicesDeNavegacion(MODULOS));
+  // En Android, `pause`/`resume` nativos además de `visibilitychange` (ver ciclo-app.ts).
+  const cicloNativo = fuenteCicloNativa();
+  if (cicloNativo) registrarFuenteCiclo(cicloNativo);
 
-  const app = createApp(App).use(IonicVue, { mode: "md" }).use(router);
+  // `hardwareBackButton: false`: el botón «atrás» lo maneja solo `registrarBotonAtras`; con el
+  // de Ionic encendido, una pulsación se procesaría dos veces.
+  const app = createApp(App).use(IonicVue, { mode: "md", hardwareBackButton: false }).use(router);
   app.provide(CLAVE_DEPENDENCIAS, deps);
   app.provide(CLAVE_AUTH, deps.auth);
 

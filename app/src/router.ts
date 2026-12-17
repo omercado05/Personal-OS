@@ -3,8 +3,9 @@
  *
  * Se usa el `createRouter` de `@ionic/vue-router` aunque la vista no sea `ion-router-outlet`
  * (el shell la envuelve en `TransicionPortal`, que necesita un `router-view` normal): así
- * siguen existiendo `useIonRouter`, `ion-back-button` y el manejo del botón «atrás» de
- * Android, que el router de Ionic engancha al evento `ionBackButton` con `history.go(-1)`.
+ * siguen existiendo `useIonRouter` e `ion-back-button`. El botón «atrás» físico de Android
+ * no lo maneja Ionic (`hardwareBackButton: false` en main.ts) sino `ui/shell/boton-atras.ts`,
+ * para que una sola pulsación no cierre un diálogo y navegue a la vez.
  */
 import { createRouter, createWebHistory } from "@ionic/vue-router";
 import type { NavigationGuard, Router, RouteRecordRaw, RouterHistory } from "vue-router";

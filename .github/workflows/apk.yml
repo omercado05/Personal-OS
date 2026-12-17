@@ -1,0 +1,58 @@
+# APK de depuración de Personal OS, a mano desde la pestaña Actions («Run workflow»).
+# Genera `app-debug.apk` y lo sube como artefacto `personal-os-apk`. El APK firmado para uso
+# diario se hace en local con un keystore propio (ver app/LEEME-android.md).
+name: APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK debug
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: app/package.json
+          cache: true
+          cache_dependency_path: app/pnpm-lock.yaml
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: pnpm install --frozen-lockfile
+
+      # A diferencia del CI, aquí la app tiene que funcionar: se compila con los valores reales
+      # de `.env.example`, que son públicos (URL de la API, de Supabase y la clave publicable).
+      - run: cp .env.example .env.production.local
+      - run: pnpm build
+
+      - run: pnpm exec cap sync android
+
+      # El runner de Ubuntu trae el SDK de Android con las licencias aceptadas; Gradle baja
+      # la plataforma que falte.
+      # `chmod`: el repositorio se edita en Windows y `gradlew` puede llegar sin el bit de
+      # ejecución.
+      - run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: app/android
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: personal-os-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -83,3 +83,36 @@ jobs:
           NEXT_PUBLIC_HEXCLAVE_API_URL: http://localhost:8102
           NEXT_PUBLIC_HEXCLAVE_PROJECT_ID: ci-placeholder
           NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY: ci-placeholder
+
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: app/package.json
+          cache: true
+          cache_dependency_path: app/pnpm-lock.yaml
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Vitest fija sus propias variables VITE_* (sin `.env`).
+      - run: pnpm test
+      # Vite incrusta las variables VITE_* al compilar; en CI basta con valores de
+      # relleno porque solo se comprueba que la app compila.
+      - run: pnpm build
+        env:
+          VITE_API_URL: http://localhost:4000
+          VITE_SUPABASE_URL: http://localhost:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder

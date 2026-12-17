@@ -7,8 +7,17 @@ import { h } from "vue";
 import { MODULOS } from "../../modulos/registro";
 import { crearRouter } from "../../router";
 import { CLAVE_AUTH } from "../acceso/claves";
+import { CLAVE_DEPENDENCIAS } from "../../dependencias";
 import { configurarAnimaciones } from "../animacion/preferencia";
 import ShellApp from "./ShellApp.vue";
+
+// Puertos mínimos para las páginas reales que monta el router (p. ej. /tareas).
+const depsVacias = {
+  tareas: {
+    listar: async () => ({ items: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 } }),
+    dias: async () => [],
+  },
+};
 
 function simularAncho(amplio: boolean): void {
   vi.stubGlobal(
@@ -28,7 +37,10 @@ async function montarEn(ruta: string) {
     { render: () => h(IonApp, () => h(ShellApp)) },
     {
       // Las páginas de acceso piden el puerto de auth; para el shell basta con uno vacío.
-      global: { plugins: [router], provide: { [CLAVE_AUTH as symbol]: {} } },
+      global: {
+        plugins: [router],
+        provide: { [CLAVE_AUTH as symbol]: {}, [CLAVE_DEPENDENCIAS as symbol]: depsVacias },
+      },
       attachTo: document.body,
     },
   );

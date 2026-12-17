@@ -277,6 +277,73 @@ describe("searchRepository.metrics: actividad mensual", () => {
   });
 });
 
+describe("searchRepository.metrics: anillos", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 18 dic 03:00Z = 17 dic 22:00 en Bogotá.
+    vi.setSystemTime(new Date("2026-12-18T03:00:00.000Z"));
+    knowledgeRows.length = 0;
+    projectRows.length = 0;
+    taskRows.length = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    prismaMock.task.count.mockImplementation(async () => taskRows.length);
+  });
+
+  interface CountWhere {
+    userId?: bigint;
+    status?: string;
+    dueAt?: { gte?: Date; lte?: Date; lt?: Date };
+    completedAt?: { gte?: Date; lte?: Date };
+    project?: { status?: string };
+  }
+
+  it("incluye anillos calculados en la zona del cliente", async () => {
+    // Inicio del 17 dic en Bogotá = 17 dic 05:00Z.
+    const inicioHoy = new Date("2026-12-17T05:00:00.000Z");
+    prismaMock.task.count.mockImplementation(async (args?: { where?: CountWhere }) => {
+      const where = args?.where ?? {};
+      if (where.project?.status === "in_progress") {
+        return where.status === "COMPLETED" ? 3 : 4;
+      }
+      if (where.status === "COMPLETED" && where.completedAt) {
+        return where.completedAt.gte?.getTime() === inicioHoy.getTime() ? 1 : 99;
+      }
+      if (where.status === "PENDING" && where.dueAt?.gte) {
+        return where.dueAt.gte.getTime() === inicioHoy.getTime() ? 2 : 99;
+      }
+      if (where.status === "PENDING" && where.dueAt?.lt) {
+        return where.dueAt.lt.getTime() === inicioHoy.getTime() ? 1 : 99;
+      }
+      return 0;
+    });
+    // Nota editada hoy (hora local) y otra creada hace 2 días.
+    knowledgeRows.push({
+      id: 1n,
+      createdAt: new Date("2026-12-15T15:00:00.000Z"),
+      updatedAt: new Date("2026-12-17T20:00:00.000Z"),
+    });
+
+    const metrics = await createSearchRepository().metrics(7n, 6, "America/Bogota");
+
+    expect(metrics.anillos.tareas).toEqual({ valor: 0.25, completadas: 1, total: 4 });
+    expect(metrics.anillos.proyectos).toEqual({ valor: 0.75, completadas: 3, total: 4 });
+    expect(metrics.anillos.conocimiento).toEqual({ dias: 2, valor: 2 / 7 });
+    const knowledgeCall = prismaMock.knowledgeEntry.findMany.mock.calls.find(
+      (call) => (call[0] as { where?: { updatedAt?: unknown } }).where?.updatedAt,
+    )?.[0] as { where: { userId: bigint; updatedAt: { gte: Date } } };
+    expect(knowledgeCall.where.userId).toBe(7n);
+    // Ventana: inicio del día local menos 6 días (11 dic 00:00 en Bogotá).
+    expect(knowledgeCall.where.updatedAt.gte).toEqual(new Date("2026-12-11T05:00:00.000Z"));
+    const countCalls = prismaMock.task.count.mock.calls as unknown as [{ where: CountWhere }][];
+    for (const [args] of countCalls) {
+      expect(args.where.userId).toBe(7n);
+    }
+  });
+});
+
 describe("searchRepository.search con varias palabras", () => {
   beforeEach(() => {
     knowledgeRows.length = 0;

@@ -9,6 +9,13 @@ import {
   startOfDayInTimeZone,
   zonedMidnight,
 } from "../lib/timezone.js";
+import {
+  anilloConocimiento,
+  anilloProyectos,
+  anilloTareas,
+  DIAS_CONOCIMIENTO,
+  type Anillos,
+} from "./anillos.js";
 import { textFilter, type TextMatchKind } from "./text-match.js";
 
 export interface SearchParams {
@@ -106,6 +113,8 @@ export interface DashboardMetrics {
   tasksDueToday: number;
   /** Tareas pendientes vencidas (antes de ahora). */
   tasksOverdue: number;
+  /** Progreso del día por módulo, cada `valor` entre 0 y 1 (spec 7.5). */
+  anillos: Anillos;
 }
 
 export interface SearchRepository {
@@ -250,6 +259,17 @@ export function createSearchRepository(): SearchRepository {
         ? zonedMidnight(year, firstMonthIndex, 1, timeZone)
         : new Date(year, firstMonthIndex, 1);
 
+      const todayStart = timeZone ? startOfDayInTimeZone(now, timeZone) : startOfLocalDay(now);
+      const todayEnd = timeZone ? endOfDayInTimeZone(now, timeZone) : endOfLocalDay(now);
+      // Inicio de la ventana del anillo de conocimiento: hoy y los 6 días anteriores.
+      const today = timeZone
+        ? datePartsInTimeZone(now, timeZone)
+        : { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+      const knowledgeWindowStart = timeZone
+        ? zonedMidnight(today.year, today.month - 1, today.day - (DIAS_CONOCIMIENTO - 1), timeZone)
+        : new Date(today.year, today.month - 1, today.day - (DIAS_CONOCIMIENTO - 1));
+      const activeProjectTask = { userId, project: { status: "in_progress" } };
+
       const [
         knowledgeTotal,
         projectTotal,
@@ -258,6 +278,13 @@ export function createSearchRepository(): SearchRepository {
         byStatus,
         knowledgeDates,
         projectDates,
+        tasksDueToday,
+        tasksOverdue,
+        tasksOverdueBeforeToday,
+        tasksCompletedToday,
+        projectTasksTotal,
+        projectTasksCompleted,
+        recentKnowledge,
       ] = await Promise.all([
         prisma.knowledgeEntry.count({ where: { userId } }),
         prisma.project.count({ where: { userId } }),
@@ -281,6 +308,23 @@ export function createSearchRepository(): SearchRepository {
           where: { userId, createdAt: { gte: start } },
           select: { createdAt: true },
         }),
+        prisma.task.count({
+          where: { userId, status: "PENDING", dueAt: { gte: todayStart, lte: todayEnd } },
+        }),
+        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: now } } }),
+        // Para el anillo, «vencida» es de un día anterior: las de hoy ya cuentan arriba.
+        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: todayStart } } }),
+        prisma.task.count({
+          where: { userId, status: "COMPLETED", completedAt: { gte: todayStart, lte: todayEnd } },
+        }),
+        prisma.task.count({ where: activeProjectTask }),
+        prisma.task.count({ where: { ...activeProjectTask, status: "COMPLETED" } }),
+        // `updatedAt >= createdAt`, así que filtrar por `updatedAt` no pierde notas
+        // creadas dentro de la ventana.
+        prisma.knowledgeEntry.findMany({
+          where: { userId, updatedAt: { gte: knowledgeWindowStart } },
+          select: { createdAt: true, updatedAt: true },
+        }),
       ]);
 
       // Un cubo por mes (incluido el actual), para que los meses vacíos aparezcan.
@@ -303,14 +347,6 @@ export function createSearchRepository(): SearchRepository {
         }
       }
 
-      const todayStart = timeZone ? startOfDayInTimeZone(now, timeZone) : startOfLocalDay(now);
-      const todayEnd = timeZone ? endOfDayInTimeZone(now, timeZone) : endOfLocalDay(now);
-      const [tasksDueToday, tasksOverdue] = await Promise.all([
-        prisma.task.count({
-          where: { userId, status: "PENDING", dueAt: { gte: todayStart, lte: todayEnd } },
-        }),
-        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: now } } }),
-      ]);
       return {
         totals: {
           knowledge: knowledgeTotal,
@@ -331,6 +367,22 @@ export function createSearchRepository(): SearchRepository {
         })),
         tasksDueToday,
         tasksOverdue,
+        anillos: {
+          tareas: anilloTareas({
+            pendientesHoy: tasksDueToday,
+            vencidas: tasksOverdueBeforeToday,
+            completadasHoy: tasksCompletedToday,
+          }),
+          proyectos: anilloProyectos({
+            completadas: projectTasksCompleted,
+            total: projectTasksTotal,
+          }),
+          conocimiento: anilloConocimiento(
+            recentKnowledge.flatMap((row) => [row.createdAt, row.updatedAt]),
+            now,
+            timeZone,
+          ),
+        },
       };
     },
   };

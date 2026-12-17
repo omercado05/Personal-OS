@@ -4,8 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { AppError } from "../lib/errors.js";
 import { createTokenVerifier, type TokenVerifier } from "./jwt-verifier.js";
 
-const ISSUER = "http://localhost:8102/api/v1/projects/test-project";
-const AUDIENCE = "test-project";
+const ISSUER = "https://abc.supabase.co/auth/v1";
+const AUDIENCE = "authenticated";
 const KID = "test-key";
 
 let signingKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
@@ -15,7 +15,7 @@ async function signToken(
   claims: Record<string, unknown>,
   options: { issuer?: string; audience?: string; expiresIn?: string; kid?: string } = {},
 ): Promise<string> {
-  return new SignJWT(claims)
+  return new SignJWT({ role: "authenticated", ...claims })
     .setProtectedHeader({ alg: "ES256", kid: options.kid ?? KID })
     .setIssuedAt()
     .setIssuer(options.issuer ?? ISSUER)
@@ -115,6 +115,23 @@ describe("createTokenVerifier", () => {
 
     const error = await expectRejection(verifier.verify(token));
     expect(error.statusCode).toBe(401);
+  });
+
+  it("rechaza (401) un token con role anon", async () => {
+    const token = await signToken({ sub: "user-1", role: "anon" });
+    const error = await expectRejection(verifier.verify(token));
+    expect(error.statusCode).toBe(401);
+  });
+
+  it("rechaza (401) un token sin role", async () => {
+    const token = await signToken({ sub: "user-1", role: undefined });
+    const error = await expectRejection(verifier.verify(token));
+    expect(error.statusCode).toBe(401);
+  });
+
+  it("toma el nombre de user_metadata.full_name", async () => {
+    const token = await signToken({ sub: "user-1", user_metadata: { full_name: "Oscar" } });
+    await expect(verifier.verify(token)).resolves.toMatchObject({ sub: "user-1", name: "Oscar" });
   });
 
   it("rechaza (401) una cadena que no es un JWT", async () => {

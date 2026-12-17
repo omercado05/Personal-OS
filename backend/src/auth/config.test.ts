@@ -2,15 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { resolveAuthConfig } from "./config.js";
 
-type HexclaveEnv = Parameters<typeof resolveAuthConfig>[0];
+type SupabaseEnv = Parameters<typeof resolveAuthConfig>[0];
 
-function hexclave(overrides: Partial<HexclaveEnv> = {}): HexclaveEnv {
+function supabase(overrides: Partial<SupabaseEnv> = {}): SupabaseEnv {
   return {
-    apiUrl: undefined,
-    internalApiUrl: undefined,
-    projectId: undefined,
-    publishableClientKey: undefined,
-    secretServerKey: undefined,
+    url: undefined,
     jwksUrl: undefined,
     issuer: undefined,
     audience: undefined,
@@ -20,70 +16,55 @@ function hexclave(overrides: Partial<HexclaveEnv> = {}): HexclaveEnv {
 
 describe("resolveAuthConfig", () => {
   it("devuelve null si no hay nada configurado", () => {
-    expect(resolveAuthConfig(hexclave())).toBeNull();
+    expect(resolveAuthConfig(supabase())).toBeNull();
   });
 
-  it("usa los valores explícitos cuando están presentes", () => {
+  it("deriva jwks, issuer y audience de SUPABASE_URL", () => {
+    expect(resolveAuthConfig(supabase({ url: "https://abc.supabase.co" }))).toEqual({
+      jwksUrl: "https://abc.supabase.co/auth/v1/.well-known/jwks.json",
+      issuer: "https://abc.supabase.co/auth/v1",
+      audience: "authenticated",
+    });
+  });
+
+  it("quita la barra final de SUPABASE_URL", () => {
+    expect(resolveAuthConfig(supabase({ url: "https://abc.supabase.co/" }))?.issuer).toBe(
+      "https://abc.supabase.co/auth/v1",
+    );
+  });
+
+  it("prioriza las variables explícitas", () => {
     expect(
       resolveAuthConfig(
-        hexclave({
-          jwksUrl: "http://localhost:8102/jwks.json",
-          issuer: "http://localhost:8102/api/v1/projects/p",
-          audience: "p",
+        supabase({
+          url: "https://abc.supabase.co",
+          jwksUrl: "https://claves.example.com/jwks.json",
+          issuer: "https://otro.example.com/auth/v1",
+          audience: "otra",
         }),
       ),
     ).toEqual({
-      jwksUrl: "http://localhost:8102/jwks.json",
-      issuer: "http://localhost:8102/api/v1/projects/p",
-      audience: "p",
+      jwksUrl: "https://claves.example.com/jwks.json",
+      issuer: "https://otro.example.com/auth/v1",
+      audience: "otra",
     });
   });
 
-  it("deriva issuer/audience/jwksUrl del project ID y las URLs de la API", () => {
+  it("funciona solo con las tres variables explícitas", () => {
     expect(
-      resolveAuthConfig({
-        apiUrl: "http://localhost:8102",
-        internalApiUrl: "http://hexclave-server:8102",
-        projectId: "proj-1",
-        publishableClientKey: undefined,
-        secretServerKey: undefined,
-        jwksUrl: undefined,
-        issuer: undefined,
-        audience: undefined,
-      }),
-    ).toEqual({
-      issuer: "http://localhost:8102/api/v1/projects/proj-1",
-      audience: "proj-1",
-      jwksUrl: "http://hexclave-server:8102/api/v1/projects/proj-1/.well-known/jwks.json",
-    });
-  });
-
-  it("usa la URL pública para el JWKS si no hay URL interna", () => {
-    const result = resolveAuthConfig({
-      apiUrl: "http://localhost:8102",
-      internalApiUrl: undefined,
-      projectId: "proj-1",
-      publishableClientKey: undefined,
-      secretServerKey: undefined,
-      jwksUrl: undefined,
-      issuer: undefined,
-      audience: undefined,
-    });
-
-    expect(result?.jwksUrl).toBe(
-      "http://localhost:8102/api/v1/projects/proj-1/.well-known/jwks.json",
-    );
+      resolveAuthConfig(
+        supabase({
+          jwksUrl: "https://claves.example.com/jwks.json",
+          issuer: "https://otro.example.com/auth/v1",
+          audience: "authenticated",
+        }),
+      ),
+    ).not.toBeNull();
   });
 
   it("lanza si la configuración está incompleta", () => {
-    expect(() => resolveAuthConfig(hexclave({ issuer: "solo-issuer" }))).toThrow(
-      /Configuración de autenticación incompleta/,
-    );
-  });
-
-  it("lanza si solo hay project ID pero no URLs de la API", () => {
-    expect(() => resolveAuthConfig(hexclave({ projectId: "proj-1" }))).toThrow(
-      /Configuración de autenticación incompleta/,
+    expect(() => resolveAuthConfig(supabase({ issuer: "https://x.example.com" }))).toThrow(
+      /SUPABASE_URL/,
     );
   });
 });

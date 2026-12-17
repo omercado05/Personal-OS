@@ -1,6 +1,6 @@
 import type { KnowledgeEntry, Project, Tag } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, searchTerms } from "../lib/text-search.js";
+import { everyTermMatches, fold, searchTerms } from "../lib/text-search.js";
 import {
   datePartsInTimeZone,
   endOfDayInTimeZone,
@@ -56,24 +56,6 @@ function endOfLocalDay(date: Date): Date {
   const result = new Date(date);
   result.setHours(23, 59, 59, 999);
   return result;
-}
-
-/**
- * Pliega un carácter (sin mayúsculas ni tilde) conservando la longitud del texto.
- * La ñ es una letra propia, no una n con tilde: se conserva, igual que la
- * intercalación `utf8mb4_es_0900_ai_ci` de la base de datos.
- */
-function foldChar(char: string): string {
-  if (char === "ñ" || char === "Ñ") {
-    return "ñ";
-  }
-  const folded = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  return folded.length === char.length ? folded : char;
-}
-
-/** Texto sin distinguir mayúsculas ni tildes; mantiene los índices del original. */
-function fold(text: string): string {
-  return Array.from(text, foldChar).join("");
 }
 
 /** `foldedTerms` ya vienen plegados con `fold` (se pliegan una vez por búsqueda). */

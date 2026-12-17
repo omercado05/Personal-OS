@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { everyTermMatches, searchTerms } from "./text-search.js";
+import { FOLD_CASES } from "./fold-cases.js";
+import { everyTermMatches, fold, searchTerms } from "./text-search.js";
 
 describe("searchTerms", () => {
   it("separa por espacios y descarta los vacíos", () => {
@@ -27,5 +28,11 @@ describe("everyTermMatches", () => {
     expect(everyTermMatches(["a", "b"], (t) => [{ title: { contains: t } }])).toEqual({
       AND: [{ OR: [{ title: { contains: "a" } }] }, { OR: [{ title: { contains: "b" } }] }],
     });
+  });
+});
+
+describe("fold", () => {
+  it.each(FOLD_CASES)("fold(%s) = %s", (entrada, esperado) => {
+    expect(fold(entrada)).toBe(esperado);
   });
 });

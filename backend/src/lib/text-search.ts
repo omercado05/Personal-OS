@@ -26,3 +26,22 @@ export function everyTermMatches<W>(
 ): { AND: { OR: W[] }[] } {
   return { AND: terms.map((term) => ({ OR: conditionsFor(term) })) };
 }
+
+/**
+ * Pliega un carácter (sin mayúsculas ni tilde) conservando la longitud del texto.
+ * La ñ es una letra propia, no una n con tilde: se conserva (año ≠ ano). La
+ * función SQL `public.sin_tildes` hace lo mismo en la base de datos (ver
+ * `fold-cases.ts`).
+ */
+function foldChar(char: string): string {
+  if (char === "ñ" || char === "Ñ") {
+    return "ñ";
+  }
+  const folded = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return folded.length === char.length ? folded : char;
+}
+
+/** Texto sin distinguir mayúsculas ni tildes; mantiene los índices del original. */
+export function fold(text: string): string {
+  return Array.from(text, foldChar).join("");
+}

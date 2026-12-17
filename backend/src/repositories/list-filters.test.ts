@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = {
+  $queryRaw: vi.fn(async () => [{ id: 7n }]),
   knowledgeEntry: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
   project: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
   task: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
@@ -43,10 +44,8 @@ describe("filtro q de knowledge.list", () => {
     expect(where.category).toBe("Linux");
     expect(where.tags).toEqual({ some: { tag: { name: "redes" } } });
     expect(where.OR).toBeUndefined();
-    expect(where.AND).toEqual([
-      { OR: [{ title: { contains: "linux" } }, { content: { contains: "linux" } }] },
-      { OR: [{ title: { contains: "red" } }, { content: { contains: "red" } }] },
-    ]);
+    expect(where.AND).toBeUndefined();
+    expect(where.id).toEqual({ in: [7n] });
     // El conteo usa el mismo filtro.
     expect(prismaMock.knowledgeEntry.count).toHaveBeenCalledWith({ where });
   });
@@ -66,32 +65,13 @@ describe("filtro q de project.list", () => {
     expect(where.userId).toBe(1n);
     expect(where.status).toBe("paused");
     expect(where.OR).toBeUndefined();
-    expect(where.AND).toEqual([
-      {
-        OR: [
-          { name: { contains: "API" } },
-          { description: { contains: "API" } },
-          { technologies: { some: { name: { contains: "api" } } } },
-        ],
-      },
-      {
-        OR: [
-          { name: { contains: "Rest" } },
-          { description: { contains: "Rest" } },
-          { technologies: { some: { name: { contains: "rest" } } } },
-        ],
-      },
-    ]);
+    expect(where.AND).toBeUndefined();
+    expect(where.id).toEqual({ in: [7n] });
     expect(prismaMock.project.count).toHaveBeenCalledWith({ where });
   });
 });
 
 describe("filtro q de task.list y task.groupByDay", () => {
-  const expectedAnd = [
-    { OR: [{ title: { contains: "pagar" } }, { description: { contains: "pagar" } }] },
-    { OR: [{ title: { contains: "luz" } }, { description: { contains: "luz" } }] },
-  ];
-
   it("list exige cada palabra y conserva prioridad, proyecto, estado y fecha", async () => {
     const from = new Date("2026-01-01T00:00:00Z");
     await createTaskRepository().list({
@@ -111,7 +91,8 @@ describe("filtro q de task.list y task.groupByDay", () => {
     expect(where.status).toBe("COMPLETED");
     expect(where.dueAt).toEqual({ gte: from });
     expect(where.OR).toBeUndefined();
-    expect(where.AND).toEqual(expectedAnd);
+    expect(where.AND).toBeUndefined();
+    expect(where.id).toEqual({ in: [7n] });
   });
 
   it("groupByDay exige cada palabra y conserva pendientes, prioridad y proyecto", async () => {
@@ -128,6 +109,7 @@ describe("filtro q de task.list y task.groupByDay", () => {
     expect(where.projectId).toBe(7n);
     expect(where.dueAt).toEqual({ not: null });
     expect(where.OR).toBeUndefined();
-    expect(where.AND).toEqual(expectedAnd);
+    expect(where.AND).toBeUndefined();
+    expect(where.id).toEqual({ in: [7n] });
   });
 });

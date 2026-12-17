@@ -1,6 +1,7 @@
 import type { Prisma, Project, ProjectTechnology } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, searchTerms } from "../lib/text-search.js";
+
+import { textFilter } from "./text-match.js";
 
 export type ProjectWithTechnologies = Project & {
   technologies: ProjectTechnology[];
@@ -61,14 +62,7 @@ export function createProjectRepository(): ProjectRepository {
       const where = {
         userId: params.userId,
         ...(params.status ? { status: params.status } : {}),
-        ...(params.q
-          ? everyTermMatches(searchTerms(params.q), (term) => [
-              { name: { contains: term } },
-              { description: { contains: term } },
-              // Las tecnologías se guardan en minúsculas.
-              { technologies: { some: { name: { contains: term.toLowerCase() } } } },
-            ])
-          : {}),
+        ...(await textFilter("projects", params.userId, params.q)),
       };
 
       const [rows, total] = await Promise.all([

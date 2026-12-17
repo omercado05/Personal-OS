@@ -1,6 +1,7 @@
 import type { KnowledgeEntry, Tag } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, searchTerms } from "../lib/text-search.js";
+
+import { textFilter } from "./text-match.js";
 
 /** Entrada de conocimiento con sus tags resueltos. */
 export type KnowledgeEntryWithTags = KnowledgeEntry & { tags: Tag[] };
@@ -66,12 +67,7 @@ export function createKnowledgeRepository(): KnowledgeRepository {
         userId: params.userId,
         ...(params.category ? { category: params.category } : {}),
         ...(params.tag ? { tags: { some: { tag: { name: params.tag } } } } : {}),
-        ...(params.q
-          ? everyTermMatches(searchTerms(params.q), (term) => [
-              { title: { contains: term } },
-              { content: { contains: term } },
-            ])
-          : {}),
+        ...(await textFilter("knowledge", params.userId, params.q)),
       };
 
       const [rows, total] = await Promise.all([

@@ -17,17 +17,6 @@ export function searchTerms(q: string): string[] {
 }
 
 /**
- * Construye un filtro where que exige que cada término cumpla al menos
- * una de las condiciones devueltas por `conditionsFor`, en cualquier orden.
- */
-export function everyTermMatches<W>(
-  terms: string[],
-  conditionsFor: (term: string) => W[],
-): { AND: { OR: W[] }[] } {
-  return { AND: terms.map((term) => ({ OR: conditionsFor(term) })) };
-}
-
-/**
  * Pliega un carácter (sin mayúsculas ni tilde) conservando la longitud del texto.
  * La ñ es una letra propia, no una n con tilde: se conserva (año ≠ ano). La
  * función SQL `public.sin_tildes` hace lo mismo en la base de datos (ver

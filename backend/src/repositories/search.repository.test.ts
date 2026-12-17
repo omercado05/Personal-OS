@@ -7,7 +7,7 @@ interface FakeRow {
 }
 
 interface FindManyArgs {
-  where?: { createdAt?: { gte?: Date }; AND?: unknown[]; userId?: bigint };
+  where?: { createdAt?: { gte?: Date }; id?: { in: bigint[] }; userId?: bigint };
   skip?: number;
   take?: number;
 }
@@ -46,6 +46,12 @@ const prismaMock = {
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
+
+/** El filtro de texto (SQL) se prueba en text-match.test.ts; aquí se simula. */
+const textFilterMock = vi.fn(async (kind: string, _userId: bigint, _q: string | undefined) => ({
+  id: { in: [kind === "knowledge" ? 11n : kind === "projects" ? 22n : 33n] },
+}));
+vi.mock("./text-match.js", () => ({ textFilter: textFilterMock }));
 
 const { createSearchRepository } = await import("./search.repository.js");
 
@@ -98,7 +104,7 @@ describe("searchRepository.search con type 'tasks'", () => {
     vi.clearAllMocks();
   });
 
-  it("filtra por usuario y por cada término sobre título y descripción", async () => {
+  it("filtra por usuario y por el texto solo en tareas", async () => {
     taskRows.push(task(1, 5));
 
     await createSearchRepository().search({
@@ -111,10 +117,9 @@ describe("searchRepository.search con type 'tasks'", () => {
 
     const args = prismaMock.task.findMany.mock.calls[0]?.[0] as FindManyArgs;
     expect(args.where?.userId).toBe(7n);
-    expect(args.where?.AND).toEqual([
-      { OR: [{ title: { contains: "pagar" } }, { description: { contains: "pagar" } }] },
-      { OR: [{ title: { contains: "luz" } }, { description: { contains: "luz" } }] },
-    ]);
+    expect(args.where?.id).toEqual({ in: [33n] });
+    expect(textFilterMock).toHaveBeenCalledTimes(1);
+    expect(textFilterMock).toHaveBeenCalledWith("tasks", 7n, "pagar luz");
     expect(prismaMock.knowledgeEntry.findMany).not.toHaveBeenCalled();
     expect(prismaMock.project.findMany).not.toHaveBeenCalled();
   });
@@ -284,53 +289,22 @@ describe("searchRepository.search con varias palabras", () => {
     return createSearchRepository().search({ userId: 1n, q, type, page: 1, pageSize: 10 });
   }
 
-  it("exige cada palabra en conocimiento, en cualquier orden", async () => {
+  it("aplica el filtro de texto de cada tipo a findMany y count", async () => {
     await search("docker backup");
-
-    const { where } = prismaMock.knowledgeEntry.findMany.mock.calls[0]![0];
-    expect(where?.AND).toHaveLength(2);
-    expect(where?.AND?.[0]).toEqual({
-      OR: [
-        { title: { contains: "docker" } },
-        { content: { contains: "docker" } },
-        { tags: { some: { tag: { name: { contains: "docker" } } } } },
-      ],
-    });
-  });
-
-  it("exige cada palabra en proyectos", async () => {
-    await search("docker backup");
-
-    const { where } = prismaMock.project.findMany.mock.calls[0]![0];
-    expect(where?.AND).toHaveLength(2);
-    expect(where?.AND?.[0]).toEqual({
-      OR: [
-        { name: { contains: "docker" } },
-        { description: { contains: "docker" } },
-        { technologies: { some: { name: { contains: "docker" } } } },
-      ],
-    });
-  });
-
-  it("busca etiquetas y tecnologías en minúsculas", async () => {
-    await search("Docker");
 
     const knowledgeWhere = prismaMock.knowledgeEntry.findMany.mock.calls[0]![0].where;
     const projectWhere = prismaMock.project.findMany.mock.calls[0]![0].where;
-    expect(knowledgeWhere?.AND?.[0]).toMatchObject({
-      OR: [
-        { title: { contains: "Docker" } },
-        { content: { contains: "Docker" } },
-        { tags: { some: { tag: { name: { contains: "docker" } } } } },
-      ],
-    });
-    expect(projectWhere?.AND?.[0]).toMatchObject({
-      OR: [
-        { name: { contains: "Docker" } },
-        { description: { contains: "Docker" } },
-        { technologies: { some: { name: { contains: "docker" } } } },
-      ],
-    });
+    expect(knowledgeWhere).toEqual({ userId: 1n, id: { in: [11n] } });
+    expect(projectWhere).toEqual({ userId: 1n, id: { in: [22n] } });
+    expect(prismaMock.knowledgeEntry.count).toHaveBeenCalledWith({ where: knowledgeWhere });
+    expect(prismaMock.project.count).toHaveBeenCalledWith({ where: projectWhere });
+  });
+
+  it("no consulta el texto de los tipos que no se buscan", async () => {
+    textFilterMock.mockClear();
+    await search("docker", "projects");
+    expect(textFilterMock).toHaveBeenCalledTimes(1);
+    expect(textFilterMock).toHaveBeenCalledWith("projects", 1n, "docker");
   });
 
   it("el snippet encuentra la palabra sin distinguir mayúsculas ni tildes", async () => {

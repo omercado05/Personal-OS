@@ -1,6 +1,6 @@
 import type { KnowledgeEntry, Project, Tag } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, fold, searchTerms } from "../lib/text-search.js";
+import { fold, searchTerms } from "../lib/text-search.js";
 import {
   datePartsInTimeZone,
   endOfDayInTimeZone,
@@ -9,6 +9,7 @@ import {
   startOfDayInTimeZone,
   zonedMidnight,
 } from "../lib/timezone.js";
+import { textFilter, type TextMatchKind } from "./text-match.js";
 
 export interface SearchParams {
   userId: bigint;
@@ -135,29 +136,18 @@ export function createSearchRepository(): SearchRepository {
         type === "all" ? { skip: 0, take: offset + pageSize } : { skip: offset, take: pageSize };
       const orderBy = [{ updatedAt: "desc" as const }, { id: "desc" as const }];
 
-      const knowledgeWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { title: { contains: term } },
-          { content: { contains: term } },
-          { tags: { some: { tag: { name: { contains: term.toLowerCase() } } } } },
-        ]),
-      };
-      const projectWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { name: { contains: term } },
-          { description: { contains: term } },
-          { technologies: { some: { name: { contains: term.toLowerCase() } } } },
-        ]),
-      };
-      const taskWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { title: { contains: term } },
-          { description: { contains: term } },
-        ]),
-      };
+      // El texto se resuelve en SQL (sin tildes, con ñ) una vez por tipo incluido;
+      // el filtro de IDs resultante se comparte entre findMany y count.
+      const textFor = (kind: TextMatchKind, include: boolean) =>
+        include ? textFilter(kind, userId, q) : Promise.resolve({});
+      const [knowledgeText, projectText, taskText] = await Promise.all([
+        textFor("knowledge", includeKnowledge),
+        textFor("projects", includeProjects),
+        textFor("tasks", includeTasks),
+      ]);
+      const knowledgeWhere = { userId, ...knowledgeText };
+      const projectWhere = { userId, ...projectText };
+      const taskWhere = { userId, ...taskText };
 
       const [knowledgeRows, knowledgeCount, projectRows, projectCount, taskRows, taskCount] =
         await Promise.all([

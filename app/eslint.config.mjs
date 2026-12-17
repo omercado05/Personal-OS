@@ -23,6 +23,11 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: { parser: tseslint.parser, extraFileExtensions: [".vue"] },
     },
+    rules: {
+      // Los componentes de Ionic son web components: `slot="end"` es el slot nativo del
+      // Shadow DOM, no la sintaxis vieja de slots de Vue 2.
+      "vue/no-deprecated-slot-attribute": ["error", { ignore: ["/^ion-/", "/^Ion/"] }],
+    },
   },
   {
     // Archivos de configuración que corren en Node (Vite, Vitest).

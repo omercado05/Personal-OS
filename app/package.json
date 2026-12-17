@@ -21,10 +21,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
     "@fontsource/manrope": "^5.3.2",
     "@fontsource/unbounded": "^5.3.1",
     "@ionic/vue": "^9.1.0",
     "@ionic/vue-router": "^9.1.0",
+    "@supabase/supabase-js": "^2.120.1",
     "gsap": "^3.15.1",
     "ionicons": "^8.1.1",
     "vue": "^3.5.47",

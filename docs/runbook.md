@@ -1,310 +1,255 @@
 # Runbook de operación — Personal OS
 
-Guía práctica para operar la aplicación: arrancarla, hacer copias de seguridad y
-acceder a ella **desde fuera de casa sin coste**.
+Guía práctica para operar la aplicación en **Vercel** y **Supabase**: comprobar que funciona,
+hacer copias, mantener Supabase despierto, rotar claves y regenerar el APK.
+
+Nada de esto necesita contenedores ni un equipo encendido en casa. Nunca escribas claves,
+contraseñas ni cadenas de conexión reales en archivos del repositorio: viven en los paneles de
+Vercel y Supabase, en tu gestor de contraseñas y, para desarrollo, en `.env` / `app/.env.local`
+(ignorados por Git).
 
 ---
 
-## 1. Operación básica
+## 1. Piezas y dónde se gestionan
 
-Todos los comandos se ejecutan desde la raíz del repositorio.
+| Pieza                | Dónde                                                              | Datos                                                                 |
+| -------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| API                  | Vercel, proyecto `personal-os-api` (equipo `omercado05s-projects`) | Raíz `backend/`, región `iad1`, https://personal-os-api-mu.vercel.app |
+| Web                  | Vercel, proyecto `personal-os` (mismo equipo)                      | Raíz `app/`, https://personal-os.vercel.app (pendiente de desplegar)  |
+| Base de datos y Auth | Supabase, proyecto `personal-os`                                   | Ref `fqzmqlexdnjsaiowrtza`, región `us-east-1`                        |
+| APK                  | GitHub Actions, workflow `APK` (manual)                            | Artefacto `personal-os-apk`                                           |
 
-```bash
-# Levantar todo (construyendo imágenes si hace falta)
-docker compose up -d --build
+Despliegue: Vercel construye y publica cada push a `main` en los dos proyectos. Las ramas y los
+PR generan despliegues de vista previa.
 
-# Ver estado de los 6 servicios
-docker compose ps
+---
 
-# Logs de un servicio (backend, frontend, hexclave-server, mysql, postgres, clickhouse)
-docker compose logs -f backend
+## 2. Operación en Vercel
 
-# Parar / arrancar sin borrar datos
-docker compose stop
-docker compose start
+### API (`personal-os-api`)
 
-# Actualizar el código de la app tras un `git pull`
-docker compose up -d --build backend frontend
-```
+- Una sola función serverless, `backend/api/index.mjs`, sirve toda la API. `vercel.json`
+  reescribe cualquier ruta hacia ella; el build ejecuta `pnpm build` (que también corre
+  `prisma generate`).
+- **Variables** (Settings → Environment Variables, entorno Production):
+  - `DATABASE_URL`: pooler de Supabase en modo **transacción** (puerto 6543, ver §6).
+  - `SUPABASE_URL`: `https://<ref>.supabase.co`. De ella se derivan el JWKS, el issuer y la
+    audiencia.
+  - `CORS_ORIGIN`: la web de Vercel, `capacitor://localhost`, `https://localhost` y, si hace
+    falta, `http://localhost:5173`, separados por comas.
+  - `NODE_ENV=production`, `LOG_LEVEL=info`.
+  - `DIRECT_URL` **no** hace falta en Vercel.
+- Tras cambiar una variable hay que **volver a desplegar** (Deployments → último → Redeploy)
+  para que la función la lea.
+- **Logs:** Deployments → despliegue → Logs, o la pestaña Logs del proyecto. Un error de
+  configuración (variable que falta o mal escrita) aparece al arrancar la función con la lista
+  de variables inválidas.
+- **Volver atrás:** Deployments → un despliegue anterior que funcionaba → Promote to
+  Production (o Instant Rollback).
 
-Tras cualquier cambio en `.env` hay que **recrear** los servicios afectados:
+### Web (`personal-os`)
 
-```bash
-docker compose up -d --force-recreate backend frontend hexclave-server
-```
-
-Si cambias una variable `NEXT_PUBLIC_*` (el host público, ver §2) hay que
-**reconstruir el frontend**, porque se incrustan en el bundle en tiempo de build.
+- Build de Vite sobre `app/` (salida `dist/`). `app/vercel.json` reescribe las rutas a
+  `index.html` y fija cabeceras de seguridad y caché.
+- **Variables:** `VITE_API_URL` (la URL de la API, sin barra final), `VITE_SUPABASE_URL` y
+  `VITE_SUPABASE_PUBLISHABLE_KEY`. Son públicas y se incrustan al compilar: si cambian, hay que
+  volver a desplegar.
+- Si cambia el dominio de la web, súmalo a `CORS_ORIGIN` de la API.
 
 ### Comprobaciones rápidas
 
 ```bash
-curl -s http://localhost:4000/api/v1/health          # {"data":{"status":"ok"...}}
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3000/   # 200
+curl -s https://personal-os-api-mu.vercel.app/api/v1/health         # {"data":{"status":"ok",...}}
+curl -s https://personal-os-api-mu.vercel.app/api/v1/health/ready   # comprueba la base
 ```
+
+`/health/ready` responde 503 si la API no llega a la base (proyecto pausado, `DATABASE_URL`
+mal o contraseña rotada sin actualizar Vercel).
 
 ---
 
-## 2. Configuración del host público (`PUBLIC_HOST`)
+## 3. Operación en Supabase
 
-Todo lo que ve el navegador se deriva de **dos** variables en `.env`:
-
-```ini
-PUBLIC_HOST=localhost   # dónde vive la app de cara al navegador
-PUBLIC_SCHEME=http      # http (local y Tailscale) o https (Tailscale Serve/proxy)
-```
-
-De ellas se generan automáticamente (ver `docker-compose.yml`): la URL del
-frontend, la del backend, las de Hexclave (API y dashboard), el CORS del backend
-y el `iss` del JWT. **No hay que tocar nada más.**
-
-El backend acepta como origen **tanto `http://localhost:3000` como
-`http://$PUBLIC_HOST:3000`**, así que puedes abrir la app desde el propio equipo
-y desde fuera con la misma configuración.
-
-### Cambiar de host (p. ej. al nombre de Tailscale)
-
-```bash
-# 1) edita .env
-#    PUBLIC_HOST=mi-equipo.tailnet-xxxx.ts.net
-# 2) reconstruye el frontend y recrea el resto
-docker compose up -d --build frontend --force-recreate backend hexclave-server
-```
+- **Usuarios:** Authentication → Users. El registro está **desactivado** (Authentication →
+  Sign In / Providers → «Allow new users to sign up» apagado). El único usuario se crea o
+  invita desde ahí.
+- **Recuperación de clave:** la app pide un **código de 6 dígitos** por correo.
+  - El correo sale por un **SMTP propio de Gmail** (Authentication → Emails → SMTP Settings),
+    con una contraseña de aplicación de Google (ver §5).
+  - La plantilla «Reset password» muestra `{{ .Token }}` y su asunto es «Tu código para
+    Personal OS».
+  - Longitud del código: 6 (Authentication → Providers → Email).
+- **Seguridad de los datos:** todas las tablas de `public` tienen RLS activo **sin políticas**
+  y los roles `anon` y `authenticated` no tienen permisos (migraciones `0002` y `0003`). La API
+  se conecta con el rol `postgres`, que no está sujeto a RLS. Tras cualquier migración, revisa
+  Advisors → Security: no debe haber errores.
+- **Migraciones:** viven en `backend/prisma/migrations/`. Se aplican con
+  `corepack pnpm db:deploy` desde `backend/` (usa `DIRECT_URL`) o pegando el `migration.sql` en
+  el editor SQL del panel (así se aplicaron las tres actuales). Ojo: `db:deploy` se guía por
+  la tabla `_prisma_migrations`; si una migración se aplicó a mano y no figura ahí, márcala
+  como aplicada con `corepack pnpm prisma migrate resolve --applied <nombre>` antes de usar
+  `db:deploy`.
+- **Límites del plan gratuito:** 500 MB de base de datos y pausa tras 7 días sin actividad
+  (ver §4). El uso se ve en Project Settings → Usage.
 
 ---
 
-## 3. Copias de seguridad (backups)
+## 4. Supabase sin pausa (cron)
 
-Script: [`scripts/backup.sh`](../scripts/backup.sh). Respalda:
+El plan gratuito pausa el proyecto si pasa una semana sin actividad. Para evitarlo,
+`backend/vercel.json` define un **cron diario** de Vercel:
 
-- **MySQL** → datos de la aplicación (proyectos, conocimiento, …).
-- **Postgres** → datos de Hexclave (proyecto, usuarios, sesiones).
-
-ClickHouse (analytics de Hexclave) **no** se respalda: son métricas regenerables.
-
-```bash
-./scripts/backup.sh
-# ==> backups/2026-10-14_111315/
-#       mysql-personal_os.sql.gz
-#       postgres-stackframe.sql.gz
+```json
+"crons": [{ "path": "/api/v1/health/ready", "schedule": "0 12 * * *" }]
 ```
 
-- Los backups van a `backups/` (ignorado por Git).
-- Se conservan los últimos **14 días** (`BACKUP_RETENTION_DAYS`).
-- El script **verifica** que cada volcado contiene tablas: si un dump falla, no
-  te quedas con un fichero vacío creyendo que tienes copia.
+Cada día a las 12:00 UTC Vercel llama a `/api/v1/health/ready`, que hace `SELECT 1` en la base.
 
-### Programarlo (cron)
-
-```bash
-crontab -e
-# copia diaria a las 03:30
-30 3 * * * cd /ruta/al/repo && ./scripts/backup.sh >> backups/backup.log 2>&1
-```
-
-> **Estado en este equipo:** ya está programado (crontab de `omercado`), con la
-> entrada anterior y `PATH=/usr/local/bin:/usr/bin:/bin`. Comprobar con
-> `crontab -l`; los mensajes van a `backups/backup.log`. El servicio `cron` debe
-> estar activo (`systemctl status cron`) — en WSL2 con systemd lo está.
-
-### Copia cifrada fuera del equipo
-
-Un backup en el mismo disco no protege ante un fallo del disco. Por eso, al
-terminar, `backup.sh` llama a [`scripts/backup-offsite.sh`](../scripts/backup-offsite.sh),
-que empaqueta la copia del día, la **cifra con gpg (AES-256)** y la deja en
-`BACKUP_OFFSITE_DIR` como `personal-os-<fecha>.tar.gpg`. Antes de darla por buena
-comprueba que se descifra y contiene los volcados. En esa carpeta se conservan
-**30 días** (`BACKUP_OFFSITE_RETENTION_DAYS`).
-
-Configuración (una sola vez):
-
-```bash
-# 1) Carpeta de destino en .env (p. ej. una carpeta sincronizada con OneDrive):
-#    BACKUP_OFFSITE_DIR=/mnt/c/Users/<usuario>/OneDrive/Backups/personal-os
-# 2) Contraseña de cifrado, solo legible por tu usuario. Guárdala también en tu
-#    gestor de contraseñas: sin ella las copias no se pueden abrir.
-mkdir -p ~/.config/personal-os
-read -rsp "Contraseña de los backups: " P && printf '%s' "$P" > ~/.config/personal-os/backup-passphrase \
-  && chmod 600 ~/.config/personal-os/backup-passphrase && unset P
-```
-
-- Sin `BACKUP_OFFSITE_DIR`, no se hace copia externa. Sin archivo de contraseña,
-  el backup local se hace igual y el log muestra un `AVISO`.
-- OneDrive (u otro sincronizador) tiene que estar abierto para subir la copia.
-- Tests del script (sin Docker): `./scripts/tests/backup-offsite.test.sh`.
-
-Recuperar una copia externa (luego se restaura como en la §4):
-
-```bash
-gpg --decrypt personal-os-<fecha>.tar.gpg | tar -xf - -C backups/
-```
+- Se comprueba en Vercel → `personal-os-api` → Settings → Cron Jobs (y sus ejecuciones en
+  Logs).
+- Los crons solo corren en el despliegue de **producción**.
+- Si aun así el proyecto se pausa, se reanuda desde el panel de Supabase (Restore project); los
+  datos no se pierden. Después, comprueba `/health/ready`.
 
 ---
 
-## 4. Restaurar un backup
+## 5. Rotar claves
 
-> Para y desconecta lo que escribe en la base de datos antes de restaurar.
+Después de cualquier rotación, ejecuta la prueba de humo (§8).
 
-```bash
-docker compose stop backend hexclave-server
-```
+### Contraseña de la base de datos
 
-### MySQL (datos de la app)
+1. Supabase → Project Settings → Database → **Reset database password**. Guárdala en tu
+   gestor de contraseñas.
+2. Vercel → `personal-os-api` → actualiza `DATABASE_URL` (pooler de transacción, puerto 6543)
+   con la clave nueva y **vuelve a desplegar**.
+3. Actualiza `DATABASE_URL` y `DIRECT_URL` de tu `.env` local.
 
-El volcado incluye `CREATE DATABASE personal_os` y `USE personal_os`, así que
-**sobrescribe** la base actual.
+Hasta el paso 2, `/health/ready` responde 503.
 
-```bash
-gunzip -c backups/<fecha>/mysql-personal_os.sql.gz \
-  | docker compose exec -T mysql env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --user=root
-```
+### Contraseña de aplicación de Gmail (SMTP)
 
-### Postgres (Hexclave)
+1. En la cuenta de Google que envía los correos: Seguridad → Verificación en dos pasos →
+   **Contraseñas de aplicaciones**. Crea una nueva (p. ej. «Supabase Personal OS»).
+2. Supabase → Authentication → Emails → SMTP Settings: pega la nueva contraseña y guarda.
+3. Prueba «¿Olvidaste tu clave?» en la app: debe llegar el código.
+4. Revoca la contraseña de aplicación anterior en Google.
 
-El volcado es de la base `stackframe` (sin `CREATE DATABASE`); hay que
-recrearla antes.
+### Claves de Supabase (publicable y secreta)
 
-```bash
-docker compose exec -T postgres psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS stackframe;"
-docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE stackframe;"
-gunzip -c backups/<fecha>/postgres-stackframe.sql.gz \
-  | docker compose exec -T postgres psql -U postgres -d stackframe
-```
+- La app usa solo la **clave publicable** (`sb_publishable_…`). Es pública por diseño y no da
+  acceso a las tablas. Si se rota (Project Settings → API Keys), actualiza
+  `VITE_SUPABASE_PUBLISHABLE_KEY` en Vercel (`personal-os`), en `app/.env.local` y en
+  `app/.env.example`, vuelve a desplegar la web y **regenera el APK** (§7): la clave va dentro.
+- La API no usa la clave secreta ni la `service_role`: verifica los tokens con el JWKS público.
+  No las cargues en Vercel.
 
-### Volver a arrancar
+### Claves de firma de los JWT
 
-```bash
-docker compose start backend hexclave-server
-```
+Se rotan en Supabase → Project Settings → JWT Keys. La API descarga el JWKS y lo guarda en caché
+unos minutos; ante una clave desconocida lo vuelve a pedir, así que no hay que cambiar nada en
+Vercel. Las sesiones abiertas se invalidan
+cuando se revoca la clave anterior: hay que volver a iniciar sesión.
 
-> Restaurar Postgres/Create Database requiere que `hexclave-server` esté parado
-> (no admite conexiones activas a la base que se va a borrar).
+### Clave del usuario de la app
 
----
+Desde la propia app (Cuenta → Cambiar clave) o con «¿Olvidaste tu clave?».
 
-## 5. Acceso remoto gratis con Tailscale (R9)
+### Keystore del APK
 
-Objetivo: usar la app desde el móvil/portátil **fuera de casa**, sin abrir
-puertos en el router y sin dominio propio.
-
-**Tailscale** crea una red privada (VPN mesh) entre tus dispositivos. El tráfico
-va cifrado de extremo a extremo por WireGuard, así que **es seguro usar HTTP
-dentro de la VPN** (no hace falta certificado ni dominio).
-
-### 5.1. Instalar Tailscale
-
-1. Crea una cuenta gratuita en <https://tailscale.com>.
-2. Instala Tailscale en el equipo donde corre la app (el «servidor») y en los
-   dispositivos desde los que quieras entrar (móvil, portátil).
-3. Autentica ambos con la **misma cuenta**: quedarán en el mismo *tailnet*.
-
-> **Nota WSL2:** si Docker corre en WSL2 y accedes desde Windows, Tailscale
-> normalmente se instala en **Windows**. Comprueba que el puerto publicado llega
-> por la IP de Tailscale (`http://<ip-o-nombre-tailscale>:3000`). Si no llegara,
-> instala Tailscale **dentro de WSL2** y publica los puertos en `0.0.0.0`
-> (Docker ya lo hace para 3000/4000/8101/8102).
-
-Averigua el nombre o la IP de Tailscale del equipo:
-
-```bash
-tailscale status
-tailscale ip -4        # p. ej. 100.101.102.103
-```
-
-### 5.2. Apuntar la app a Tailscale
-
-Edita `.env` y reconstruye (ver §2):
-
-```ini
-PUBLIC_HOST=100.101.102.103        # o mi-equipo.tailnet-xxxx.ts.net
-PUBLIC_SCHEME=http
-```
-
-```bash
-docker compose up -d --build frontend --force-recreate backend hexclave-server
-```
-
-Desde cualquier dispositivo del tailnet:
-
-```text
-http://100.101.102.103:3000
-```
-
-Inicia sesión con tu usuario habitual.
-
-### 5.3. Estado de la validación
-
-- [x] El flujo completo (login + API del dashboard) **está verificado sobre
-  HTTP en un host que no es `localhost`**, que es exactamente el escenario de
-  Tailscale. Las cookies de sesión de Hexclave se emiten **sin** `Secure` sobre
-  HTTP, así que el login funciona.
-- [x] La API de Hexclave responde `Access-Control-Allow-Origin: *`, así que no
-  hay problema de CORS entre orígenes.
-- [x] **Verificado en el *tailnet* real** (2026-10-14): nodo Tailscale
-  **`personal-os`** (`100.114.203.25`, este WSL2). Con `PUBLIC_HOST=100.114.203.25`,
-  el flujo completo (login → `GET /api/v1/dashboard` → dashboard) responde `200`
-  desde el origen de Tailscale, sin errores.
-
-> Detalle conocido: en orígenes **no seguros** (`http://` sin `localhost`),
-> `crypto.randomUUID` no existe. Es el comportamiento del navegador y hasta ahora
-> **no impide** ni el login ni el uso (verificado). Si algún día molesta, la
-> solución limpia es servir por **HTTPS** con un certificado de Tailscale; pasos
-> concretos en **§5.4**.
-
-### 5.4. HTTPS con Tailscale (evaluado y diferido)
-
-**Decisión (2026-10-14): de momento se usa HTTP dentro del *tailnet*.** Tailscale
-ya cifra el tráfico extremo a extremo con WireGuard, así que el HTTP **viaja
-cifrado**; el HTTPS solo aporta, además, contexto seguro en el navegador (APIs
-como `crypto.randomUUID`, cookies `Secure`). Se difiere por su coste.
-
-Si más adelante se quiere HTTPS, los pasos son:
-
-1. Habilitar **HTTPS Certificates** en el panel
-   (<https://login.tailscale.com/admin/dns>) y hacer *operator* al usuario:
-   `sudo tailscale set --operator=$USER` (o ejecutar `serve`/`cert` con `sudo`).
-2. Servir los **tres** servicios por HTTPS (si no, el navegador bloquea por
-   *mixed content* frontend ↔ API):
-   ```bash
-   tailscale serve --bg --https=3000  http://127.0.0.1:3000   # frontend
-   tailscale serve --bg --https=4000  http://127.0.0.1:4000   # backend
-   tailscale serve --bg --https=8102  http://127.0.0.1:8102   # API de Hexclave
-   ```
-   Esto obliga a publicar los puertos de Docker en `127.0.0.1` (no `0.0.0.0`)
-   para que Tailscale pueda escuchar en el IP del *tailnet*; las URLs no cambian
-   de puerto, solo `http`→`https`.
-3. En `.env`: `PUBLIC_SCHEME=https` y `PUBLIC_HOST=personal-os.<tailnet>.ts.net`
-   (el **nombre MagicDNS**: los certificados son para el nombre, no para el IP).
-   Reconstruir el frontend y recrear `backend` y `hexclave-server` (§2).
-
-> Con HTTPS conviene `--accept-dns=true` (MagicDNS) para que el propio equipo
-> resuelva el nombre `.ts.net` que incrusta el bundle.
+No se rota: si se pierde o se cambia, el APK nuevo no se instala encima del anterior. Ver
+`app/LEEME-android.md`.
 
 ---
 
-## 6. Mantenimiento
+## 6. Conexiones a la base: IPv6 y pooler
 
-### Actualizar la imagen de Hexclave (R8)
+El host directo `db.<ref>.supabase.co` **solo tiene dirección IPv6** y desde muchas redes
+domésticas no resuelve (`ENOTFOUND` o `ENETUNREACH`). Por eso se usa siempre el **pooler**
+(Supavisor), que tiene IPv4. Panel de Supabase → **Connect**:
 
-Está fijada **por digest**, así que no cambia sola. Para subirla a propósito:
+| Variable       | Modo del pooler | Host y puerto                              | Usuario          | Uso                                               |
+| -------------- | --------------- | ------------------------------------------ | ---------------- | ------------------------------------------------- |
+| `DATABASE_URL` | Transacción     | `aws-2-us-east-1.pooler.supabase.com:6543` | `postgres.<ref>` | La API (Vercel y local)                           |
+| `DIRECT_URL`   | Sesión          | `aws-2-us-east-1.pooler.supabase.com:5432` | `postgres.<ref>` | `pnpm db:deploy`, `pg_dump` y `scripts/migracion` |
 
-```bash
-docker pull stackauth/server:latest
-docker inspect --format '{{index .RepoDigests 0}}' stackauth/server:latest
-# copia el sha256:... en docker-compose.yml (imagen de hexclave-server)
-docker compose up -d hexclave-server
-./scripts/backup.sh          # copia de seguridad ANTES de actualizar
+- El modo transacción no admite migraciones ni sentencias preparadas de larga vida: para eso
+  está el modo sesión.
+- Si la contraseña tiene caracteres especiales (`@`, `:`, `/`, `#`…), codifícalos en la URL
+  (`encodeURIComponent`).
+
+---
+
+## 7. Copias de seguridad
+
+### Backups automáticos de Supabase
+
+Revisa en Database → Backups qué copias ofrece el plan del proyecto. El plan gratuito no
+garantiza copias restaurables desde el panel ni restauración a un punto en el tiempo, así que
+**la copia propia de abajo es la que vale**. Si el panel ofrece una copia, Restore sobrescribe
+la base actual.
+
+### Copia propia con `pg_dump`
+
+Para guardar copias más antiguas o fuera de Supabase, haz un volcado por el pooler en modo
+sesión (necesitas `pg_dump` instalado, de la misma versión mayor que el servidor o superior; la
+versión se ve en Project Settings → Infrastructure):
+
+```powershell
+$env:DIRECT_URL = Read-Host "DIRECT_URL"
+$fecha = Get-Date -Format "yyyy-MM-dd"
+New-Item -ItemType Directory -Force backups | Out-Null
+pg_dump $env:DIRECT_URL --schema=public --no-owner --no-privileges -Fc -f "backups\personal-os-$fecha.dump"
+Remove-Item Env:DIRECT_URL
 ```
 
-### Rotar secretos
+- `backups/` está ignorado por Git. Guarda una copia fuera del equipo (por ejemplo, cifrada en
+  la nube).
+- Restaurar sobre una base vacía con el esquema ya creado:
+  `pg_restore --data-only --no-owner -d $env:DIRECT_URL backups\personal-os-<fecha>.dump`.
+  Después, reajusta las secuencias de `id` (el script de `scripts/migracion/` muestra cómo).
+- Los usuarios de Auth no están en `public`: si hubiera que rehacer el proyecto, se crea el
+  usuario de nuevo y se actualiza `users.auth_user_id` con su UUID.
 
-Los secretos viven solo en `.env` (nunca en Git). Si rotas
-`STACK_SERVER_SECRET` o las claves internas, recrea `hexclave-server` y vuelve a
-iniciar sesión.
+---
 
-### Comprobar que no hay secretos versionados
+## 8. Prueba de humo
+
+`scripts/smoke-api.mjs` inicia sesión de verdad en Supabase Auth y llama a los endpoints
+principales de la API desplegada (`/health/ready`, `/me`, listados, métricas con
+`anillos` y búsqueda). Pide el correo y la
+clave por teclado (la clave no se muestra) y nunca imprime el token.
+
+```bash
+node scripts/smoke-api.mjs
+```
+
+- Variables opcionales: `API_URL` (por defecto la de producción), `SUPABASE_URL` y
+  `SUPABASE_PUBLISHABLE_KEY`. Para probar un despliegue de vista previa:
+  `API_URL=https://<preview>.vercel.app node scripts/smoke-api.mjs`.
+- Sale con código 1 si algún endpoint falla.
+
+Úsala tras cada despliegue importante, tras rotar claves y tras reanudar Supabase.
+
+---
+
+## 9. Regenerar el APK
+
+La interfaz va empaquetada dentro del APK, así que hay que regenerarlo cuando cambie la app o
+sus variables `VITE_*` (URL de la API o clave publicable). Los cambios solo de la API no lo
+requieren.
+
+- **Depuración, en GitHub:** Actions → **APK** → Run workflow sobre la rama deseada. El APK
+  queda en el artefacto `personal-os-apk` de esa ejecución.
+- **Firmado, para el teléfono de todos los días:** en local, con el keystore propio. Pasos en
+  [`app/LEEME-android.md`](../app/LEEME-android.md). Instálalo encima del anterior para
+  conservar la sesión; si el keystore cambió, hay que desinstalar primero.
+
+---
+
+## 10. Comprobar que no hay secretos versionados
 
 ```bash
 git status --short
-git ls-files | grep -E '^\.env$' && echo "¡OJO! .env versionado" || echo "OK: .env no está en Git"
+git ls-files | grep -E '(^|/)\.env(\.local)?$' && echo "¡OJO! .env versionado" || echo "OK: ningún .env en Git"
 ```

@@ -40,7 +40,7 @@ const verifier: TokenVerifier = {
   },
 };
 
-/** Servicio de conocimiento simulado (evita depender de MySQL). */
+/** Servicio de conocimiento simulado (evita depender de la base de datos). */
 function createFakeService(overrides: Partial<KnowledgeService> = {}): KnowledgeService {
   return {
     async list(_userId, query) {

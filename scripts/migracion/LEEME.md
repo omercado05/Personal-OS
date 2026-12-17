@@ -21,7 +21,9 @@ Las fechas se insertan tal cual (`YYYY-MM-DD HH:MM:SS.mmm`, en UTC), sin desplaz
 ## Requisitos
 
 - Node 24.
-- El esquema ya creado en Supabase (migración `backend/prisma/migrations/0001_init`).
+- El esquema ya creado en Supabase (migraciones de `backend/prisma/migrations/`). Se pueden
+  aplicar con `pnpm db:deploy` desde `backend/` o pegando cada `migration.sql` en el editor
+  SQL del panel, que es como se hizo.
 - El usuario ya registrado en Supabase Auth, para conocer su UUID
   (Dashboard → Authentication → Users).
 
@@ -35,7 +37,7 @@ npm install
 node migrar.mjs --dump ..\..\project\backups\<fecha>\mysql-personal_os.sql.gz `
   --usuario-origen 2 --auth-user-id <uuid-de-supabase-auth> --simular
 
-# 2) Migración real. DIRECT_URL es la conexión directa (puerto 5432) de Supabase.
+# 2) Migración real. DIRECT_URL es el pooler de Supabase en modo sesión (puerto 5432).
 $env:DIRECT_URL = Read-Host "DIRECT_URL"
 node migrar.mjs --dump ..\..\project\backups\<fecha>\mysql-personal_os.sql.gz `
   --usuario-origen 2 --auth-user-id <uuid-de-supabase-auth> --reemplazar
@@ -49,6 +51,16 @@ Remove-Item Env:DIRECT_URL
 
 Al final imprime una tabla `tabla | dump | Supabase`.
 
+### Qué URL usar en `DIRECT_URL`
+
+Panel de Supabase → **Connect** → **Session pooler**:
+`postgresql://postgres.<ref>:<clave>@aws-2-us-east-1.pooler.supabase.com:5432/postgres`.
+
+El host directo `db.<ref>.supabase.co` solo tiene dirección IPv6 y desde muchas redes
+domésticas no resuelve (`ENOTFOUND`/`ENETUNREACH`). El pooler en modo sesión sí tiene IPv4 y
+admite transacciones largas. No uses el pooler en modo transacción (puerto 6543) para este
+script.
+
 ## Credenciales
 
 El script **no guarda credenciales**: lee `DIRECT_URL` solo de la variable de entorno de
@@ -59,6 +71,8 @@ terminar (`Remove-Item Env:DIRECT_URL`) o cierra la terminal.
 
 ```powershell
 npm test
+# o, desde la raíz del repo, como el CI (no necesita `npm install`):
+node --test "scripts/migracion/*.test.mjs"
 ```
 
 Usan un dump sintético (`fixtura-dump.mjs`), nunca datos reales.

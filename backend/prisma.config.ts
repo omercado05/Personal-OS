@@ -16,7 +16,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // La CLI migra por la conexión directa (DIRECT_URL, puerto 5432): el pooler en
+    // La CLI migra por DIRECT_URL (pooler en modo sesión, puerto 5432): el pooler en
     // modo transacción no admite migraciones. `prisma generate` no necesita base
     // de datos; el último fallback evita fallar en CI sin variables.
     url:

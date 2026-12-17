@@ -34,10 +34,10 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 
-# Docker
+# Procesos
 *.pid
 
-# Copias de seguridad locales (ver docs/runbook.md)
+# Copias locales de la base (pg_dump, ver docs/runbook.md)
 backups/
 
 # Skills de agentes instaladas localmente (UI UX Pro Max y otras).
@@ -54,12 +54,7 @@ docs/design-system/
 .mcp.json
 .claude/
 
-# Playwright (tests e2e del frontend): sesión del usuario de prueba y resultados
-frontend/playwright/.auth/
-frontend/test-results/
-frontend/playwright-report/
-
-# Privado del usuario (secretos y backups) y prototipos descartables
+# Privado del usuario y prototipos descartables
 project/
 prototipos/
 

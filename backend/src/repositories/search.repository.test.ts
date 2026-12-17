@@ -233,7 +233,7 @@ describe("searchRepository.metrics: actividad mensual", () => {
   const serverTimeZone = process.env.TZ;
 
   beforeEach(() => {
-    // El servidor corre en UTC (como en Docker); el cliente está en Bogotá (UTC-5).
+    // El servidor corre en UTC (como en Vercel); el cliente está en Bogotá (UTC-5).
     process.env.TZ = "UTC";
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-15T12:00:00.000Z"));

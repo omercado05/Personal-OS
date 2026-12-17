@@ -6,7 +6,7 @@
  * forma confusa.
  *
  * En desarrollo cargamos `.env` desde `backend/` o desde la raíz del repositorio
- * (donde vive el `.env` real). En Docker las variables las inyecta Compose, así
+ * (donde vive el `.env` real). En Vercel las variables las inyecta la plataforma, así
  * que la ausencia de `.env` es válida.
  */
 

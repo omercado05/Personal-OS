@@ -7,7 +7,7 @@ export default defineConfig({
     globals: false,
     // Entorno determinista para los tests: no dependemos del `.env` real ni de
     // una base de datos en marcha (los tests inyectan sus propias dependencias).
-    // Se definen también las variables de Hexclave para que `buildApp()` resuelva
+    // Se define también SUPABASE_URL para que `buildApp()` resuelva
     // una configuración de auth completa sin leer el `.env` del desarrollador.
     env: {
       NODE_ENV: "test",

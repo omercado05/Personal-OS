@@ -61,7 +61,7 @@ describe("ShellApp", () => {
     const app = await montarEn("/hoy");
     expect(app.find(".barra-inferior").exists()).toBe(false);
     const enlaces = app.findAll(".columna a").map((a) => a.text());
-    expect(enlaces).toEqual(["Hoy", "Tareas", "Proyectos", "Conocimiento"]);
+    expect(enlaces).toEqual(["Hoy", "Tareas", "Proyectos", "Conocimiento", "Buscar", "Cuenta"]);
   });
 
   it("en acceso no hay navegación de la app", async () => {

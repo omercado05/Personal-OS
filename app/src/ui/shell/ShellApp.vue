@@ -9,7 +9,7 @@
  * Lo que se pierde son los hooks `onIonViewWillEnter`/`DidEnter`: las páginas usan los de Vue.
  */
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, type RouteLocationNormalizedLoaded } from "vue-router";
 
 import { MODULOS } from "../../modulos/registro";
 import FondoEstelar from "../animacion/FondoEstelar.vue";
@@ -18,6 +18,7 @@ import { useAnchoAmplio } from "./ancho";
 import BarraInferior from "./BarraInferior.vue";
 import ColumnaLateral from "./ColumnaLateral.vue";
 import { DESTINO_HOY, destinoDeModulo, destinoDeRuta } from "./destinos";
+import { claveDeVista } from "./dos-paneles";
 import { useModulosFijados } from "./modulos-fijados";
 import { origenPortal } from "./origen-portal";
 
@@ -35,6 +36,8 @@ const destinosFijados = computed(() =>
 );
 /** La onda toma el color del destino (la ruta ya cambió cuando sale la vista anterior). */
 const colorPortal = computed(() => destino.value?.color ?? DESTINO_HOY.color);
+/** En pantallas anchas cambiar solo el panel derecho de un módulo no es «otra vista». */
+const claveRuta = (ruta: RouteLocationNormalizedLoaded) => claveDeVista(ruta, amplio.value);
 </script>
 
 <template>
@@ -42,7 +45,7 @@ const colorPortal = computed(() => destino.value?.color ?? DESTINO_HOY.color);
     <FondoEstelar />
     <ColumnaLateral v-if="amplio && !publica" :modulos="todos" :activo="destino?.id ?? null" />
     <div class="shell__vista">
-      <TransicionPortal :color="colorPortal" :origen="origenPortal" />
+      <TransicionPortal :color="colorPortal" :origen="origenPortal" :clave-ruta="claveRuta" />
     </div>
     <BarraInferior
       v-if="!amplio && !publica"

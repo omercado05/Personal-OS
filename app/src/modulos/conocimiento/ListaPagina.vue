@@ -19,6 +19,7 @@ import {
   type KnowledgeCategory,
 } from "../../dominio/constantes";
 import type { Etiqueta, MetaLista, NotaConocimiento } from "../../dominio/modelos";
+import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import { rutaDetalle, rutaNueva } from "./navegacion";
 import "./conocimiento.css";
 
@@ -135,6 +136,12 @@ function extracto(contenido: string): string {
 }
 
 onMounted(() => {
+  void cargar();
+  void cargarEtiquetas();
+});
+
+// En pantallas anchas la lista queda montada junto al detalle: recarga cuando este avisa.
+alCambiarDatos(() => {
   void cargar();
   void cargarEtiquetas();
 });

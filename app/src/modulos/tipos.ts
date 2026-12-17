@@ -32,6 +32,11 @@ export interface ModuloApp {
   icono: string;
   /** Pantallas propias, todas bajo `/<id>` y con `name` (el router lo exige para `hasRoute`). */
   rutas: RouteRecordRaw[];
+  /**
+   * Lista y detalle lado a lado en pantallas anchas (spec 7.3): la ruta `/<id>` es la lista
+   * y las demás se abren a su derecha. Exige que cada ruta tenga un solo `component`.
+   */
+  dosPaneles?: boolean;
   anillo?: (ctx: ContextoHoy) => ValorAnillo | Promise<ValorAnillo>;
   tarjetaHoy?: Component;
   busqueda?: { tipo: Exclude<TipoBusqueda, "all">; etiqueta: string };

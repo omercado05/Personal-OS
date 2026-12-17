@@ -9,6 +9,7 @@ export const fichaProyectos: ModuloApp = {
   nombre: "Proyectos",
   color: "var(--proyectos)",
   icono: folderOutline,
+  dosPaneles: true,
   // `nuevo` va antes que `:id` por claridad (el router de Vue ya prioriza la ruta fija).
   rutas: [
     { path: "/proyectos", name: "proyectos", component: () => import("./ListaPagina.vue") },

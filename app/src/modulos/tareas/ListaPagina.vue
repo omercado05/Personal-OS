@@ -3,8 +3,9 @@
  * Lista de tareas: tira semanal (filtro por día), filtro por prioridad y la línea de tiempo
  * agrupada por vencimiento en la zona del dispositivo. Deslizar un ítem muestra «Borrar».
  *
- * El shell no usa `ion-router-outlet`, así que la página se monta de nuevo en cada visita
- * y `onMounted` basta para tener los datos al día al volver de crear o editar.
+ * El shell no usa `ion-router-outlet`, así que en móvil la página se monta de nuevo en cada
+ * visita y `onMounted` basta para tener los datos al día al volver de crear o editar. En
+ * pantallas anchas queda montada junto al detalle y recarga cuando este avisa un cambio.
  */
 import {
   IonAlert,
@@ -30,6 +31,7 @@ import { diasDeSemana, rangoDelDia, rangoDeSemana } from "../../aplicacion/tarea
 import { usarDependencias } from "../../dependencias";
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskPriority } from "../../dominio/constantes";
 import type { Tarea } from "../../dominio/modelos";
+import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import FilaTarea from "./FilaTarea.vue";
 import TiraSemanal from "./TiraSemanal.vue";
 import "./tareas.css";
@@ -192,6 +194,11 @@ function alCerrarConfirmacion(): void {
 }
 
 onMounted(() => {
+  void cargar();
+  void cargarConteos();
+});
+
+alCambiarDatos(() => {
   void cargar();
   void cargarConteos();
 });

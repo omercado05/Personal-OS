@@ -2,6 +2,10 @@
 /**
  * Lista de proyectos con filtro por estado (chips). El filtro vive en `?estado=` para que
  * al volver del detalle con «atrás» la lista siga filtrada igual.
+ *
+ * En pantallas anchas la lista queda montada junto al detalle (`DosPaneles`): ahí la query
+ * es la del detalle, así que solo se lee y se escribe mientras la ruta es la lista; si no,
+ * el filtro vive solo en la página. Recarga cuando el panel de al lado avisa un cambio.
  */
 import { IonContent, IonIcon, IonPage } from "@ionic/vue";
 import { addOutline } from "ionicons/icons";
@@ -16,6 +20,7 @@ import {
   type ProjectStatus,
 } from "../../dominio/constantes";
 import type { MetaLista, Proyecto } from "../../dominio/modelos";
+import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import AvisoProyectos from "./AvisoProyectos.vue";
 import { fechaCorta } from "./fechas";
 import "./proyectos.css";
@@ -99,14 +104,24 @@ async function contarEnCurso(): Promise<void> {
   }
 }
 
+/** La lista es `/proyectos`; con dos paneles también se ve junto a un detalle. */
+const enLaLista = () => route.path === "/proyectos";
+
 function filtrar(nuevo: ProjectStatus | null): void {
   if (nuevo === estado.value) return;
-  void router.replace({ query: { ...route.query, estado: nuevo ?? undefined } });
+  if (enLaLista()) {
+    void router.replace({ query: { ...route.query, estado: nuevo ?? undefined } });
+    return;
+  }
+  estado.value = nuevo;
+  void cargar();
 }
 
 watch(
   () => route.query.estado,
   () => {
+    // Abrir otro proyecto cambia la query; el filtro de la lista no debe seguirla.
+    if (!enLaLista()) return;
     const nuevo = estadoDeRuta();
     if (nuevo === estado.value) return;
     estado.value = nuevo;
@@ -115,6 +130,11 @@ watch(
 );
 
 onMounted(() => {
+  void cargar();
+  void contarEnCurso();
+});
+
+alCambiarDatos(() => {
   void cargar();
   void contarEnCurso();
 });

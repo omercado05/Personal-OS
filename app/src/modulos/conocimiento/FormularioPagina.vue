@@ -18,10 +18,12 @@ import {
 } from "../../aplicacion/conocimiento/notas";
 import { usarDependencias } from "../../dependencias";
 import { KNOWLEDGE_CATEGORIES, KNOWLEDGE_CATEGORY_LABELS } from "../../dominio/constantes";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { rutaDetalle, rutaLista, volverA } from "./navegacion";
 import "./conocimiento.css";
 
 const { conocimiento } = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 const route = useRoute();
 const router = useRouter();
 
@@ -75,6 +77,7 @@ async function guardar(): Promise<void> {
     const nota = id.value
       ? await conocimiento.actualizar(id.value, entrada)
       : await conocimiento.crear(entrada);
+    avisarCambio();
     if (!activa) return;
     // Al crear se reemplaza el formulario por el detalle: «atrás» lleva a la lista.
     await volverA(router, rutaDetalle(nota.id));

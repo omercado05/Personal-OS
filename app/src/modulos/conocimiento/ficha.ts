@@ -9,6 +9,7 @@ export const fichaConocimiento: ModuloApp = {
   nombre: "Conocimiento",
   color: "var(--notas)",
   icono: documentTextOutline,
+  dosPaneles: true,
   // `nueva` es estática y el router la prefiere a `:id`, así que el orden no importa; igual
   // va primero para que se lea como se resuelve.
   rutas: [

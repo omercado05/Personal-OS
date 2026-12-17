@@ -27,6 +27,7 @@ import {
 import { usarDependencias } from "../../dependencias";
 import { PROJECT_STATUS_LABELS, TASK_PRIORITY_LABELS } from "../../dominio/constantes";
 import type { Proyecto, Tarea } from "../../dominio/modelos";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import AvisoProyectos from "./AvisoProyectos.vue";
 import { fechaConHora, fechaCorta } from "./fechas";
 import "./proyectos.css";
@@ -35,6 +36,7 @@ import "./proyectos.css";
 const TAREAS_POR_PAGINA = 100;
 
 const deps = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 const route = useRoute();
 const router = useRouter();
 const id = String(route.params.id ?? "");
@@ -106,6 +108,7 @@ async function borrar(): Promise<void> {
   errorBorrar.value = null;
   try {
     await deps.proyectos.borrar(proyecto.value.id);
+    avisarCambio();
     await router.replace("/proyectos");
   } catch (e) {
     errorBorrar.value = esSinConexion(e)

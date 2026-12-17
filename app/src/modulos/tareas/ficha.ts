@@ -9,6 +9,7 @@ export const fichaTareas: ModuloApp = {
   nombre: "Tareas",
   color: "var(--tareas)",
   icono: checkboxOutline,
+  dosPaneles: true,
   rutas: [
     { path: "/tareas", name: "tareas", component: () => import("./ListaPagina.vue") },
     // Antes que `/tareas/:id` para leerse en orden, aunque el router ya prioriza lo estático.

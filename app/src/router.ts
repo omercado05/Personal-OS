@@ -16,6 +16,7 @@ import type { ModuloApp } from "./modulos/tipos";
 import { rutaAccesoExpirada, RUTA_INICIO } from "./ui/acceso/guardia";
 import { rutasAcceso } from "./ui/acceso/rutas";
 import { RUTAS_EXTRA } from "./ui/rutas-extra";
+import { enDosPaneles } from "./ui/shell/dos-paneles";
 
 export function crearRutas(modulos: readonly ModuloApp[]): RouteRecordRaw[] {
   return [
@@ -23,7 +24,7 @@ export function crearRutas(modulos: readonly ModuloApp[]): RouteRecordRaw[] {
     { path: "/hoy", name: "hoy", component: () => import("./ui/hoy/HoyPagina.vue") },
     { path: "/mas", name: "mas", component: () => import("./ui/mas/MasPagina.vue") },
     ...rutasAcceso,
-    ...modulos.flatMap((m) => m.rutas),
+    ...modulos.flatMap((m) => (m.dosPaneles ? enDosPaneles(m) : m.rutas)),
     ...RUTAS_EXTRA,
     // Un enlace viejo o mal escrito no deja una pantalla vacía.
     { path: "/:pathMatch(.*)*", redirect: RUTA_INICIO },

@@ -21,10 +21,12 @@ import {
 } from "../../aplicacion/proyectos/presentacion";
 import { usarDependencias } from "../../dependencias";
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES } from "../../dominio/constantes";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import AvisoProyectos from "./AvisoProyectos.vue";
 import "./proyectos.css";
 
 const { proyectos: puerto } = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 const route = useRoute();
 const router = useRouter();
 
@@ -77,6 +79,7 @@ async function guardar(): Promise<void> {
   try {
     const entrada = aEntradaProyecto(formulario);
     const guardado = id ? await puerto.actualizar(id, entrada) : await puerto.crear(entrada);
+    avisarCambio();
     // `replace`: «atrás» desde el detalle no debe volver a abrir el formulario ya enviado.
     await router.replace(`/proyectos/${guardado.id}`);
   } catch (e) {

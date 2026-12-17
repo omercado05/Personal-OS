@@ -13,10 +13,12 @@ import { mensajeDeFallo, tipoDeFallo } from "../../aplicacion/conocimiento/error
 import { usarDependencias } from "../../dependencias";
 import { KNOWLEDGE_CATEGORY_LABELS } from "../../dominio/constantes";
 import type { NotaConocimiento } from "../../dominio/modelos";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { rutaEditar, rutaLista, volverA } from "./navegacion";
 import "./conocimiento.css";
 
 const { conocimiento } = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 const route = useRoute();
 const router = useRouter();
 
@@ -53,6 +55,7 @@ async function borrar(): Promise<void> {
   errorBorrar.value = "";
   try {
     await conocimiento.borrar(nota.value.id);
+    avisarCambio();
     await volverA(router, rutaLista);
   } catch (causa) {
     if (activa) errorBorrar.value = mensajeDeFallo(causa, "No se pudo borrar la nota.");

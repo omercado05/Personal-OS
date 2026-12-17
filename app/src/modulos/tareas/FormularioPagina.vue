@@ -21,6 +21,7 @@ import {
 import { usarDependencias } from "../../dependencias";
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskPriority } from "../../dominio/constantes";
 import type { RefProyectoTarea } from "../../dominio/modelos";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { volver } from "./navegacion";
 import "./tareas.css";
 
@@ -30,6 +31,7 @@ const MAX_DESCRIPCION = 10_000;
 const route = useRoute();
 const router = useRouter();
 const { tareas, proyectos } = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 
 const id = computed(() => (route.params.id ? String(route.params.id) : null));
 const editando = computed(() => id.value !== null);
@@ -116,6 +118,7 @@ async function guardar(): Promise<void> {
   try {
     if (id.value) await tareas.actualizar(id.value, entrada());
     else await tareas.crear(entrada());
+    avisarCambio();
     volver(router, respaldo.value);
   } catch (e) {
     errorGuardar.value = mensajeDeErrorTareas(e, "guardar");

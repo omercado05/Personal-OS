@@ -18,6 +18,7 @@ import { usarDependencias } from "../../dependencias";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../../dominio/constantes";
 import type { Tarea } from "../../dominio/modelos";
 import CasillaTarea from "../../ui/animacion/CasillaTarea.vue";
+import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { volver } from "./navegacion";
 import "./tareas.css";
 import { usarAlternar } from "./usar-alternar";
@@ -25,6 +26,7 @@ import { usarAlternar } from "./usar-alternar";
 const route = useRoute();
 const router = useRouter();
 const { tareas: puerto } = usarDependencias();
+const avisarCambio = usarAvisoCambio();
 
 const id = computed(() => String(route.params.id));
 /** La tarea vive en una lista de uno para reutilizar el alternar optimista de la lista. */
@@ -43,6 +45,7 @@ const vencida = computed(() => (tarea.value ? estaVencida(tarea.value) : false))
 
 const { alternar, ocupadas } = usarAlternar(puerto, contenedor, {
   alFallar: (mensaje) => (aviso.value = mensaje),
+  alCambiar: avisarCambio,
 });
 
 async function cargar(): Promise<void> {
@@ -64,6 +67,7 @@ async function borrar(): Promise<void> {
   borrando.value = true;
   try {
     await puerto.borrar(tarea.value.id);
+    avisarCambio();
     // `replace`: «atrás» desde la lista no debe volver a un detalle que ya no existe.
     await router.replace("/tareas");
   } catch (e) {

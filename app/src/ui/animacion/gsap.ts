@@ -32,6 +32,8 @@ export const DURACIONES = {
   entrada: { completas: 0.55, suaves: 0.55, minimas: 0.15 },
   escalon: { completas: 0.05, suaves: 0.05, minimas: 0 },
   marca: { completas: 0.35, suaves: 0.35, minimas: 0 },
+  /** Salto del indicador de la barra inferior (con `CURVAS.rebote`). */
+  indicador: { completas: 0.45, suaves: 0.45, minimas: 0 },
 } as const satisfies Record<string, Record<NivelAnimacion, number>>;
 
 export function duracion(pieza: keyof typeof DURACIONES, nivel: NivelAnimacion): number {

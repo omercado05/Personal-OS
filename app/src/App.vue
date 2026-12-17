@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { IonApp, IonContent } from "@ionic/vue";
+import { IonApp } from "@ionic/vue";
+
+import ShellApp from "./ui/shell/ShellApp.vue";
 </script>
 
 <template>
   <ion-app>
-    <ion-content class="ion-padding">
-      <h1>Personal OS</h1>
-    </ion-content>
+    <ShellApp />
   </ion-app>
 </template>

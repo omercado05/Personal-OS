@@ -67,7 +67,7 @@ export function createTokenVerifier(
 
 /**
  * Crea un verificador que valida la firma del token contra el JWKS remoto de
- * Hexclave y comprueba `issuer`, `audience` y expiración (`DEVELOPMENT_PLAN.md`
+ * Supabase Auth y comprueba `issuer`, `audience` y expiración (`DEVELOPMENT_PLAN.md`
  * §8.3).
  */
 export function createRemoteTokenVerifier(config: AuthConfig): TokenVerifier {

@@ -178,6 +178,9 @@ importers:
       '@ionic/vue-router':
         specifier: ^9.1.0
         version: 9.1.0(@stencil/core@4.45.6)(vue-router@5.7.2(@vue/compiler-sfc@3.5.47)(rolldown@1.5.1)(vite@8.4.4(@types/node@24.19.5))(vue@3.5.47(typescript@5.9.3)))(vue@3.5.47(typescript@5.9.3))
+      gsap:
+        specifier: ^3.15.1
+        version: 3.15.1
       ionicons:
         specifier: ^8.1.1
         version: 8.1.1
@@ -996,6 +999,9 @@ packages:
   globals@17.15.0:
     resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
+
+  gsap@3.15.1:
+    resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
 
   hashery@1.5.1:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
@@ -2399,6 +2405,8 @@ snapshots:
       path-scurry: 2.0.2
 
   globals@17.15.0: {}
+
+  gsap@3.15.1: {}
 
   hashery@1.5.1:
     dependencies:

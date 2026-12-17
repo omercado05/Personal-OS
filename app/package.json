@@ -25,6 +25,7 @@
     "@fontsource/unbounded": "^5.3.1",
     "@ionic/vue": "^9.1.0",
     "@ionic/vue-router": "^9.1.0",
+    "gsap": "^3.15.1",
     "ionicons": "^8.1.1",
     "vue": "^3.5.47",
     "vue-router": "^5.7.2"

@@ -33,14 +33,15 @@ function preflight(origin: string) {
 }
 
 describe("CORS", () => {
-  it.each(["capacitor://localhost", "https://localhost", "https://personal-os-kappa-orpin.vercel.app"])(
-    "acepta el preflight desde %s",
-    async (origin) => {
-      const response = await preflight(origin);
-      expect(response.statusCode).toBe(204);
-      expect(response.headers["access-control-allow-origin"]).toBe(origin);
-    },
-  );
+  it.each([
+    "capacitor://localhost",
+    "https://localhost",
+    "https://personal-os-kappa-orpin.vercel.app",
+  ])("acepta el preflight desde %s", async (origin) => {
+    const response = await preflight(origin);
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe(origin);
+  });
 
   it("no autoriza un origen desconocido", async () => {
     const response = await preflight("https://malicioso.example");

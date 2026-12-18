@@ -4,19 +4,23 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { AppError } from "../lib/errors.js";
 
 /**
- * Presupuestos por minuto e IP (Fase 9).
+ * Presupuestos por minuto e IP.
  *
- * La API es de un solo usuario, pero desde la Fase 9 es accesible desde fuera
- * de casa: un cliente disparado podría agotar el pool de conexiones a MySQL con
- * consultas `LIKE` (la búsqueda es el punto más caro). Los valores son holgados
- * para el uso normal: navegar a mano no se acerca a 300 peticiones por minuto.
+ * La API es de un solo usuario pero pública en internet: un cliente disparado
+ * podría agotar las conexiones del pooler de Supabase con consultas `LIKE` (la
+ * búsqueda es el punto más caro). Los valores son holgados para el uso normal:
+ * navegar a mano no se acerca a 300 peticiones por minuto.
+ *
+ * Limitación conocida: en Vercel cada instancia de la función lleva su propio
+ * contador en memoria, así que es una protección parcial. Se acepta para una
+ * app personal antes que sumar un almacén externo (decisión de la spec, 6.4).
  */
 export const RATE_LIMITS = {
   /** Lecturas: todo lo que no encaja en las categorías siguientes. */
   read: 300,
   /** Escrituras: crear, actualizar y eliminar. */
   write: 60,
-  /** Búsqueda global: consulta `LIKE` sobre MySQL. */
+  /** Búsqueda global: consultas `LIKE` sobre Postgres. */
   search: 60,
 } as const;
 

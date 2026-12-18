@@ -1,6 +1,6 @@
 import type { KnowledgeEntry, Project, Tag } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, searchTerms } from "../lib/text-search.js";
+import { fold, searchTerms } from "../lib/text-search.js";
 import {
   datePartsInTimeZone,
   endOfDayInTimeZone,
@@ -9,6 +9,14 @@ import {
   startOfDayInTimeZone,
   zonedMidnight,
 } from "../lib/timezone.js";
+import {
+  anilloConocimiento,
+  anilloProyectos,
+  anilloTareas,
+  DIAS_CONOCIMIENTO,
+  type Anillos,
+} from "./anillos.js";
+import { textFilter, type TextMatchKind } from "./text-match.js";
 
 export interface SearchParams {
   userId: bigint;
@@ -58,24 +66,6 @@ function endOfLocalDay(date: Date): Date {
   return result;
 }
 
-/**
- * Pliega un carácter (sin mayúsculas ni tilde) conservando la longitud del texto.
- * La ñ es una letra propia, no una n con tilde: se conserva, igual que la
- * intercalación `utf8mb4_es_0900_ai_ci` de la base de datos.
- */
-function foldChar(char: string): string {
-  if (char === "ñ" || char === "Ñ") {
-    return "ñ";
-  }
-  const folded = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  return folded.length === char.length ? folded : char;
-}
-
-/** Texto sin distinguir mayúsculas ni tildes; mantiene los índices del original. */
-function fold(text: string): string {
-  return Array.from(text, foldChar).join("");
-}
-
 /** `foldedTerms` ya vienen plegados con `fold` (se pliegan una vez por búsqueda). */
 function snippet(text: string | null | undefined, foldedTerms: string[], length = 160): string {
   if (!text) {
@@ -123,6 +113,8 @@ export interface DashboardMetrics {
   tasksDueToday: number;
   /** Tareas pendientes vencidas (antes de ahora). */
   tasksOverdue: number;
+  /** Progreso del día por módulo, cada `valor` entre 0 y 1 (spec 7.5). */
+  anillos: Anillos;
 }
 
 export interface SearchRepository {
@@ -153,29 +145,18 @@ export function createSearchRepository(): SearchRepository {
         type === "all" ? { skip: 0, take: offset + pageSize } : { skip: offset, take: pageSize };
       const orderBy = [{ updatedAt: "desc" as const }, { id: "desc" as const }];
 
-      const knowledgeWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { title: { contains: term } },
-          { content: { contains: term } },
-          { tags: { some: { tag: { name: { contains: term.toLowerCase() } } } } },
-        ]),
-      };
-      const projectWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { name: { contains: term } },
-          { description: { contains: term } },
-          { technologies: { some: { name: { contains: term.toLowerCase() } } } },
-        ]),
-      };
-      const taskWhere = {
-        userId,
-        ...everyTermMatches(terms, (term) => [
-          { title: { contains: term } },
-          { description: { contains: term } },
-        ]),
-      };
+      // El texto se resuelve en SQL (sin tildes, con ñ) una vez por tipo incluido;
+      // el filtro de IDs resultante se comparte entre findMany y count.
+      const textFor = (kind: TextMatchKind, include: boolean) =>
+        include ? textFilter(kind, userId, q) : Promise.resolve({});
+      const [knowledgeText, projectText, taskText] = await Promise.all([
+        textFor("knowledge", includeKnowledge),
+        textFor("projects", includeProjects),
+        textFor("tasks", includeTasks),
+      ]);
+      const knowledgeWhere = { userId, ...knowledgeText };
+      const projectWhere = { userId, ...projectText };
+      const taskWhere = { userId, ...taskText };
 
       const [knowledgeRows, knowledgeCount, projectRows, projectCount, taskRows, taskCount] =
         await Promise.all([
@@ -278,6 +259,17 @@ export function createSearchRepository(): SearchRepository {
         ? zonedMidnight(year, firstMonthIndex, 1, timeZone)
         : new Date(year, firstMonthIndex, 1);
 
+      const todayStart = timeZone ? startOfDayInTimeZone(now, timeZone) : startOfLocalDay(now);
+      const todayEnd = timeZone ? endOfDayInTimeZone(now, timeZone) : endOfLocalDay(now);
+      // Inicio de la ventana del anillo de conocimiento: hoy y los 6 días anteriores.
+      const today = timeZone
+        ? datePartsInTimeZone(now, timeZone)
+        : { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+      const knowledgeWindowStart = timeZone
+        ? zonedMidnight(today.year, today.month - 1, today.day - (DIAS_CONOCIMIENTO - 1), timeZone)
+        : new Date(today.year, today.month - 1, today.day - (DIAS_CONOCIMIENTO - 1));
+      const activeProjectTask = { userId, project: { status: "in_progress" } };
+
       const [
         knowledgeTotal,
         projectTotal,
@@ -286,6 +278,13 @@ export function createSearchRepository(): SearchRepository {
         byStatus,
         knowledgeDates,
         projectDates,
+        tasksDueToday,
+        tasksOverdue,
+        tasksOverdueBeforeToday,
+        tasksCompletedToday,
+        projectTasksTotal,
+        projectTasksCompleted,
+        recentKnowledge,
       ] = await Promise.all([
         prisma.knowledgeEntry.count({ where: { userId } }),
         prisma.project.count({ where: { userId } }),
@@ -309,6 +308,23 @@ export function createSearchRepository(): SearchRepository {
           where: { userId, createdAt: { gte: start } },
           select: { createdAt: true },
         }),
+        prisma.task.count({
+          where: { userId, status: "PENDING", dueAt: { gte: todayStart, lte: todayEnd } },
+        }),
+        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: now } } }),
+        // Para el anillo, «vencida» es de un día anterior: las de hoy ya cuentan arriba.
+        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: todayStart } } }),
+        prisma.task.count({
+          where: { userId, status: "COMPLETED", completedAt: { gte: todayStart, lte: todayEnd } },
+        }),
+        prisma.task.count({ where: activeProjectTask }),
+        prisma.task.count({ where: { ...activeProjectTask, status: "COMPLETED" } }),
+        // `updatedAt >= createdAt`, así que filtrar por `updatedAt` no pierde notas
+        // creadas dentro de la ventana.
+        prisma.knowledgeEntry.findMany({
+          where: { userId, updatedAt: { gte: knowledgeWindowStart } },
+          select: { createdAt: true, updatedAt: true },
+        }),
       ]);
 
       // Un cubo por mes (incluido el actual), para que los meses vacíos aparezcan.
@@ -331,14 +347,6 @@ export function createSearchRepository(): SearchRepository {
         }
       }
 
-      const todayStart = timeZone ? startOfDayInTimeZone(now, timeZone) : startOfLocalDay(now);
-      const todayEnd = timeZone ? endOfDayInTimeZone(now, timeZone) : endOfLocalDay(now);
-      const [tasksDueToday, tasksOverdue] = await Promise.all([
-        prisma.task.count({
-          where: { userId, status: "PENDING", dueAt: { gte: todayStart, lte: todayEnd } },
-        }),
-        prisma.task.count({ where: { userId, status: "PENDING", dueAt: { lt: now } } }),
-      ]);
       return {
         totals: {
           knowledge: knowledgeTotal,
@@ -359,6 +367,22 @@ export function createSearchRepository(): SearchRepository {
         })),
         tasksDueToday,
         tasksOverdue,
+        anillos: {
+          tareas: anilloTareas({
+            pendientesHoy: tasksDueToday,
+            vencidas: tasksOverdueBeforeToday,
+            completadasHoy: tasksCompletedToday,
+          }),
+          proyectos: anilloProyectos({
+            completadas: projectTasksCompleted,
+            total: projectTasksTotal,
+          }),
+          conocimiento: anilloConocimiento(
+            recentKnowledge.flatMap((row) => [row.createdAt, row.updatedAt]),
+            now,
+            timeZone,
+          ),
+        },
       };
     },
   };

@@ -1,0 +1,47 @@
+/*
+ * Puente entre Ionic y los tokens «Órbita»: Ionic lee sus propias variables
+ * (--ion-*), así que aquí se apuntan a los tokens. Se importa después de los CSS
+ * de Ionic para que estos valores ganen.
+ */
+:root {
+  --ion-background-color: var(--noche);
+  --ion-background-color-rgb: 7, 11, 28;
+  --ion-text-color: var(--texto);
+  --ion-text-color-rgb: 230, 236, 255;
+  --ion-font-family: var(--fuente-texto);
+
+  --ion-color-primary: var(--notas);
+  --ion-color-primary-rgb: 139, 124, 255;
+  --ion-color-primary-contrast: var(--noche);
+  --ion-color-primary-contrast-rgb: 7, 11, 28;
+  --ion-color-primary-shade: #7a6de0;
+  --ion-color-primary-tint: #9789ff;
+
+  --ion-color-danger: var(--alerta);
+  --ion-color-danger-rgb: 255, 92, 122;
+  --ion-color-danger-contrast: var(--noche);
+  --ion-color-danger-contrast-rgb: 7, 11, 28;
+  --ion-color-danger-shade: #e0516b;
+  --ion-color-danger-tint: #ff6c87;
+
+  --ion-border-color: var(--linea);
+  --ion-item-background: transparent;
+  --ion-toolbar-background: transparent;
+  --ion-tab-bar-background: var(--panel);
+  --ion-card-background: var(--panel);
+  --ion-placeholder-color: var(--tenue);
+}
+
+/* Títulos y cifras con Unbounded; el resto hereda Manrope de --ion-font-family. */
+h1,
+h2,
+h3,
+ion-title {
+  font-family: var(--fuente-titulo);
+}
+
+/* Foco visible para teclado en toda la app. */
+:focus-visible {
+  outline: 2px solid var(--notas);
+  outline-offset: 2px;
+}

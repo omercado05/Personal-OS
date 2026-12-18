@@ -1,0 +1,35 @@
+/*
+ * Tokens de la identidad «Órbita». Son la única fuente de color de la app:
+ * los componentes usan estas variables y nunca valores hex sueltos.
+ * Todos los colores de texto y de módulo dan contraste AA (≥ 4.5) sobre --panel;
+ * lo comprueba src/ui/tema/tokens.test.ts.
+ */
+:root {
+  /* Base */
+  --noche: #070b1c; /* fondo */
+  --panel: #10173a; /* superficies */
+  --linea: #26306a; /* bordes */
+  --texto: #e6ecff; /* texto principal */
+  --tenue: #8d97c7; /* texto secundario */
+
+  /* Módulos */
+  --tareas: #ffb547;
+  --proyectos: #4de3c1;
+  --notas: #8b7cff;
+  --alerta: #ff5c7a; /* vencidas y errores */
+
+  /* Reservados para módulos futuros (ver MODULO_COLORES_RESERVADOS en colores.ts) */
+  --modulo-4: #ff7ac6;
+  --modulo-5: #5ab8ff;
+  --modulo-6: #c6f36b;
+
+  /* Tipografía: las fuentes van empaquetadas con la app (fuentes.ts), sin Google Fonts. */
+  --fuente-titulo: "Unbounded", system-ui, sans-serif;
+  --fuente-texto: "Manrope", system-ui, sans-serif;
+
+  /* Calidad mínima: objetivos táctiles de 44 px. */
+  --tactil-min: 44px;
+
+  /* La app es solo de modo oscuro. */
+  color-scheme: dark;
+}

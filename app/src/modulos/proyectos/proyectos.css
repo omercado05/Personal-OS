@@ -1,0 +1,284 @@
+/*
+ * Estilos compartidos por las pantallas de Proyectos. Solo tokens de «Órbita»; las
+ * entradas escalonadas las pone el shell con `data-entrada`.
+ */
+.pry {
+  --c: var(--proyectos);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 26px 20px 32px;
+}
+
+.pry__eyebrow {
+  margin: 0;
+  color: var(--tenue);
+  font-size: 12px;
+}
+
+.pry__titulo {
+  margin: 2px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.pry__cabecera {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pry__seccion {
+  margin: 22px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c);
+}
+
+/* Botones propios (no ion-button) para controlar el tamaño táctil y el color del módulo. */
+.pry__boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tactil-min);
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pry__boton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pry__boton--fantasma {
+  border-color: var(--linea);
+  background: transparent;
+}
+
+.pry__boton--peligro {
+  --c: var(--alerta);
+}
+
+.pry__boton ion-icon {
+  font-size: 18px;
+}
+
+.pry__volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tactil-min);
+  margin-left: -8px;
+  padding: 0 8px;
+  color: var(--tenue);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* Chips de filtro y de tecnologías. */
+.pry__chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px 16px;
+  padding: 2px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pry__chips--envuelve {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.pry__chip {
+  flex: none;
+  min-height: var(--tactil-min);
+  padding: 0 14px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tenue);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pry__chip[aria-pressed="true"],
+.pry__chip[aria-checked="true"] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: var(--texto);
+}
+
+.pry__tec {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  color: var(--texto);
+  font-size: 12px;
+}
+
+/* Tarjeta con el filo de color del prototipo. */
+.pry__tarjeta {
+  position: relative;
+  display: block;
+  margin-bottom: 12px;
+  padding: 14px 16px 14px 18px;
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  color: var(--texto);
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.pry__tarjeta::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--estado, var(--c));
+  box-shadow: 0 0 12px var(--estado, var(--c));
+}
+
+.pry__estado {
+  display: inline-block;
+  color: var(--estado, var(--c));
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pry__estado--in_progress {
+  --estado: var(--proyectos);
+}
+.pry__estado--paused {
+  --estado: var(--tareas);
+}
+.pry__estado--completed {
+  --estado: var(--notas);
+}
+.pry__estado--idea,
+.pry__estado--planning,
+.pry__estado--archived {
+  --estado: var(--tenue);
+}
+
+.pry__nombre {
+  margin: 4px 0 4px;
+  font-family: var(--fuente-texto);
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pry__resumen {
+  display: -webkit-box;
+  margin: 0 0 8px;
+  color: var(--tenue);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pry__meta {
+  margin: 8px 0 0;
+  color: var(--tenue);
+  font-size: 12px;
+}
+
+/* Barra de progreso: se escala con transform (regla de rendimiento de «Órbita»). */
+.pry__barra {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--linea);
+  overflow: hidden;
+}
+
+.pry__barra > div {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+  transform-origin: left center;
+}
+
+/* Avisos: vacío, error y sin conexión. */
+.pry__aviso {
+  margin: 12px 0;
+  padding: 18px 16px;
+  border: 1px dashed var(--linea);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.pry__aviso--error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--alerta) 60%, transparent);
+}
+
+.pry__aviso p {
+  margin: 0 0 12px;
+  color: var(--tenue);
+  line-height: 1.5;
+}
+
+.pry__aviso strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--texto);
+}
+
+/* Esqueletos de carga. */
+.pry__hueco {
+  height: 92px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  animation: pry-pulso 1.4s ease-in-out infinite;
+}
+
+@keyframes pry-pulso {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pry__hueco {
+    animation: none;
+  }
+}
+
+.pry__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

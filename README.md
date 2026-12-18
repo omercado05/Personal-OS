@@ -2,189 +2,249 @@
 
 [![CI](https://github.com/omercado05/Personal-OS/actions/workflows/ci.yml/badge.svg)](https://github.com/omercado05/Personal-OS/actions/workflows/ci.yml)
 
-Aplicación web personal y privada para organizar en un solo sitio **conocimiento, proyectos y
-tareas**. Está pensada para una sola persona, se autoaloja con Docker y se puede usar desde
-fuera de casa a través de Tailscale, sin abrir puertos ni contratar dominio.
+Aplicación personal y privada para organizar en un solo sitio **conocimiento, proyectos y
+tareas**. Es para una sola persona, se usa desde el navegador y desde una app de Android, y
+corre entera en los planes gratuitos de **Vercel** (web y API) y **Supabase** (base de datos y
+autenticación).
 
 ## Funcionalidades
 
-- **Dashboard** — resumen de lo último que has creado o editado, métricas (entradas por
-  categoría, proyectos por estado, actividad de los últimos meses) y un calendario con las
-  tareas que vencen hoy y las vencidas.
-- **Knowledge** — apuntes y notas con categorías (Programming, Linux, Networking, Databases,
+- **Hoy**: la pantalla principal. Un núcleo con un anillo por módulo y el porcentaje del día,
+  las tareas de hoy y las vencidas (se marcan desde ahí), el proyecto en curso, la última nota
+  y «Tu actividad»: entradas por categoría, proyectos por estado y actividad de los últimos
+  meses.
+- **Tareas**: fecha de vencimiento, prioridad (baja, media, alta) y vínculo opcional a un
+  proyecto. Se agrupan por día según la zona horaria del dispositivo, con las vencidas arriba
+  y una tira semanal.
+- **Proyectos**: estado (idea, planificación, en progreso, en pausa, completado, archivado),
+  descripción, URL, repositorio, tecnologías y sus tareas.
+- **Conocimiento**: notas con categoría (Programming, Linux, Networking, Databases,
   University, Coffee, Ideas, Projects, Other) y etiquetas libres. Filtros por categoría,
   etiqueta y texto.
-- **Projects** — proyectos con estado (idea, planning, in progress, paused, completed,
-  archived), descripción, URL y tecnologías.
-- **Tasks** — tareas con fecha de vencimiento, prioridad (baja, media, alta) y vínculo
-  opcional a un proyecto. Se agrupan por día según tu zona horaria.
-- **Búsqueda global** — busca a la vez en conocimiento, proyectos y tareas (títulos, contenido,
-  etiquetas y tecnologías) desde la barra superior.
-- **Cuenta y seguridad** — inicio de sesión con Hexclave
-  autoalojado; cada usuario solo ve sus propios datos. La API aplica límite de peticiones y
-  cabeceras de seguridad.
-- **Interfaz** — tema oscuro «Aurora viva»: aurora animada de fondo, superficies de cristal con
-  haz de luz, líneas de tiempo en listados y dashboard como relato con scroll. Adaptada a móvil,
-  tablet y escritorio, respeta el movimiento reducido y es accesible con teclado y lector de
-  pantalla.
+- **Búsqueda global**: busca a la vez en notas, proyectos y tareas (títulos, contenido,
+  etiquetas y tecnologías), con filtro por tipo. Ignora mayúsculas y tildes (café = cafe)
+  pero distingue la ñ (año ≠ ano).
+- **Cuenta**: inicio de sesión con correo y clave, recuperación con un código de 6 dígitos por
+  correo, cambio de clave y ajuste de animaciones (completas, suaves o mínimas).
+- **Interfaz «Órbita»**: tema oscuro con un color y un anillo por módulo, animaciones con GSAP
+  que respetan «reducir movimiento», barra inferior en el móvil y columna lateral en pantallas
+  anchas.
 
 ## Stack
 
-| Capa            | Tecnología                                                 |
-| --------------- | ---------------------------------------------------------- |
-| Frontend        | Next.js 16 (App Router), React 19, TypeScript              |
-| Backend         | Node.js 24, Fastify 5, TypeScript, validación con Zod      |
-| Base de datos   | MySQL 8.4 con Prisma 7 (`@prisma/adapter-mariadb`)         |
-| Autenticación   | Hexclave self-hosted (Postgres + ClickHouse), JWT con JWKS |
-| Infraestructura | Docker + Docker Compose, pnpm 12                           |
-| Calidad         | Vitest, ESLint, Prettier y CI en GitHub Actions            |
+| Capa          | Tecnología                                                                     |
+| ------------- | ------------------------------------------------------------------------------ |
+| App           | Ionic 9 + Vue 3 + TypeScript + Vite, Capacitor 9 para Android, GSAP y Chart.js |
+| API           | Node.js 24, Fastify 5, TypeScript, validación con Zod                          |
+| Base de datos | Postgres en Supabase, con Prisma 7 (`@prisma/adapter-pg`)                      |
+| Autenticación | Supabase Auth; la API verifica el JWT con el JWKS del proyecto                 |
+| Despliegue    | Vercel: la web estática y la API como función serverless (región `iad1`)       |
+| Calidad       | Vitest, ESLint, Prettier y CI en GitHub Actions; pnpm con `corepack`           |
 
 ## Arquitectura
 
 ```text
-Navegador ──► frontend (Next.js :3000) ──REST /api/v1──► backend (Fastify :4000) ──► MySQL
-     │                                                        │
-     └────────── login ──► Hexclave (:8102) ◄── verifica JWT ─┘
-                              └─► Postgres + ClickHouse
+            ┌──────────── app (Ionic + Vue 3) ─────────────┐
+ Navegador ─┤  web estática en Vercel                       │
+ Android  ──┤  APK con Capacitor (interfaz empaquetada)     │
+            └───────┬───────────────────────────┬───────────┘
+                    │ login / código / sesión    │ REST /api/v1 + Bearer JWT
+                    ▼                            ▼
+             Supabase Auth                 API Fastify (Vercel, serverless)
+                    │  JWKS (firma del JWT)      │ Prisma + pooler (6543)
+                    └────────────►  verifica ◄───┤
+                                                 ▼
+                                   Supabase Postgres (RLS activo, sin políticas)
 ```
 
-Frontend y backend son proyectos independientes (cada uno con su `package.json`) y solo se
-comunican por la API REST. El backend sigue capas `routes → controllers → services →
-repositories` y filtra todos los datos por el usuario autenticado.
+- La app inicia sesión directamente contra Supabase Auth y manda el token a la API en
+  `Authorization: Bearer …`. La API nunca ve contraseñas.
+- La API sigue capas `routes → controllers → services → repositories` y filtra todos los
+  datos por el usuario del token.
+- Las tablas tienen RLS activo **sin políticas** y los roles `anon` y `authenticated` no tienen
+  permisos: con la clave publicable no se puede leer nada. Solo la API, con el rol `postgres`,
+  accede a los datos.
+- El registro de usuarios está desactivado: el único usuario se crea desde el panel de
+  Supabase.
 
 ```text
 /
-├─ frontend/            # App Next.js
+├─ app/                 # Ionic + Vue 3 + Capacitor (web y Android)
 ├─ backend/             # API Fastify + Prisma (schema y migraciones en prisma/)
-├─ docker/              # Ficheros de apoyo de los contenedores
-├─ scripts/            # Backups de MySQL y Postgres, con copia cifrada externa
-├─ docs/runbook.md      # Guía de operación
-├─ docker-compose.yml   # Stack completo (6 servicios)
-└─ .env.example         # Todas las variables, con valores de ejemplo
+├─ scripts/
+│  ├─ migracion/        # migración única de los datos antiguos a Supabase
+│  └─ smoke-api.mjs     # prueba de humo de la API desplegada
+├─ docs/runbook.md      # guía de operación
+├─ .github/workflows/   # CI y build del APK
+└─ .env.example         # variables de la API y de la app
 ```
 
-## Puesta en marcha
+## Puesta en marcha local
+
+No hace falta levantar ninguna base de datos: en desarrollo, la API usa el mismo proyecto de
+Supabase.
 
 ### Requisitos
 
-- Docker con Docker Compose (en Windows, Docker Desktop con WSL2).
-- Para desarrollar fuera de Docker: Node 24 y pnpm 12 (`npm install -g pnpm@12`).
+- Node 24.
+- pnpm a través de `corepack` (viene con Node): `corepack pnpm …`. Cada proyecto fija su versión
+  en `packageManager`.
 
-### 1. Variables de entorno
+### API (`backend/`)
+
+1. Copia `.env.example` a `.env` en la raíz y completa `DATABASE_URL`, `DIRECT_URL` y
+   `SUPABASE_URL` (los comentarios explican de dónde sale cada una).
+2. Arranca la API:
+
+   ```bash
+   cd backend
+   corepack pnpm install
+   corepack pnpm dev          # http://localhost:4000/api/v1/health
+   ```
+
+`DIRECT_URL` usa el **pooler en modo sesión** (`aws-2-us-east-1.pooler.supabase.com:5432`,
+usuario `postgres.<ref>`). El host directo `db.<ref>.supabase.co` solo tiene IPv6 y desde
+muchas redes no resuelve.
+
+### App (`app/`)
+
+1. Copia `app/.env.example` a `app/.env.local`. Para usar la API local, cambia `VITE_API_URL` a
+   `http://localhost:4000`.
+2. Arranca la app:
+
+   ```bash
+   cd app
+   corepack pnpm install
+   corepack pnpm dev          # http://localhost:5173
+   ```
+
+La API local ya acepta `http://localhost:5173` en `CORS_ORIGIN`.
+
+### Comandos
+
+En `backend/` y en `app/`:
 
 ```bash
-cp .env.example .env
+corepack pnpm dev            # servidor de desarrollo
+corepack pnpm build          # build de producción
+corepack pnpm typecheck      # tipos
+corepack pnpm lint           # ESLint
+corepack pnpm format:check   # Prettier
+corepack pnpm test           # Vitest
 ```
 
-Cambia en `.env` las contraseñas y los secretos de Hexclave. Para generarlos:
+Solo en `backend/`:
 
 ```bash
-openssl rand -base64 32 | tr '+/' '-_' | tr -d '='   # STACK_SERVER_SECRET
-openssl rand -hex 32                                  # CRON_SECRET y claves internas
+corepack pnpm db:deploy      # aplica las migraciones pendientes (usa DIRECT_URL)
+corepack pnpm db:studio      # explorador visual de Prisma
 ```
 
-### 2a. Todo en Docker
+Las migraciones están en `backend/prisma/migrations/` (`0001_init`,
+`0002_busqueda_y_seguridad` y `0003_privilegios_por_defecto`) y se guardan con finales de
+línea LF (`.gitattributes`), porque Prisma calcula su checksum sobre el archivo. También se
+pueden aplicar pegando cada `migration.sql` en el editor SQL del panel de Supabase.
 
-```bash
-docker compose up --build
-```
+Cada push a `main` y cada pull request ejecutan en GitHub Actions el formato, el lint, los
+tipos, los tests y el build de `backend/` y `app/`, y las pruebas de `scripts/migracion/`.
 
-La primera vez, Hexclave aplica sus migraciones y crea el usuario administrador; puede tardar
-unos minutos en estar listo.
+## Despliegue
 
-### 2b. Desarrollo con recarga en caliente
+Vercel despliega desde `main`, en dos proyectos del mismo equipo:
 
-La infraestructura en contenedores y las aplicaciones con `pnpm dev`:
+| Proyecto          | Carpeta    | URL                                        | Qué sirve                                 |
+| ----------------- | ---------- | ------------------------------------------ | ----------------------------------------- |
+| `personal-os-api` | `backend/` | https://personal-os-api-mu.vercel.app      | La API: una sola función, `api/index.mjs` |
+| `personal-os`     | `app/`     | https://personal-os-kappa-orpin.vercel.app | La web estática (pendiente de desplegar)  |
 
-```bash
-docker compose up -d mysql postgres clickhouse hexclave-server
-cd backend && pnpm install && pnpm dev    # http://localhost:4000
-cd frontend && pnpm install && pnpm dev   # http://localhost:3000
-```
+- La API corre en la región `iad1`, la misma que la base (`us-east-1`), y usa
+  `DATABASE_URL` con el **pooler en modo transacción** (puerto 6543).
+- Un cron diario de Vercel llama a `GET /api/v1/health/ready`, que hace `SELECT 1` y evita que
+  Supabase pause el proyecto por inactividad.
+- Las variables de cada proyecto se cargan en el panel de Vercel; las de la app (`VITE_*`) son
+  públicas y se incrustan al compilar.
 
-Fuera de Docker, el frontend no lee el `.env` de la raíz: crea `frontend/.env.local` con
-`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_HEXCLAVE_API_URL`, `NEXT_PUBLIC_HEXCLAVE_PROJECT_ID` y
-`NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY` (los comentarios de `.env.example` explican de
-dónde sale cada una).
+Detalles de operación, backups y rotación de claves en
+[`docs/runbook.md`](./docs/runbook.md).
 
-### Servicios
+## Android
 
-| Servicio              | Dirección             | Notas                                             |
-| --------------------- | --------------------- | ------------------------------------------------- |
-| Frontend              | http://localhost:3000 | La aplicación                                     |
-| Backend               | http://localhost:4000 | `GET /api/v1/health` · `GET /api/v1/health/ready` |
-| Hexclave (panel)      | http://localhost:8101 | Administración de usuarios                        |
-| Hexclave (API)        | http://localhost:8102 | Usada por frontend y backend                      |
-| MySQL                 | 127.0.0.1:3306        | Solo accesible desde el propio equipo             |
-| Postgres / ClickHouse | —                     | Solo en la red interna de Docker                  |
+La app de Android es la misma interfaz de `app/` empaquetada con Capacitor
+(`com.omercado.personalos`). Hay dos caminos:
+
+- **APK de depuración en GitHub:** pestaña **Actions → APK → Run workflow**
+  (`.github/workflows/apk.yml`). El APK queda en el artefacto `personal-os-apk`.
+- **APK firmado para uso diario:** se genera en local con un keystore propio que nunca entra al
+  repositorio.
+
+Los pasos completos están en [`app/LEEME-android.md`](./app/LEEME-android.md).
 
 ## API
 
-Todas las rutas cuelgan de `/api/v1`, devuelven JSON y, salvo `health`, exigen un token de
-Hexclave (`Authorization: Bearer …`).
+Todas las rutas cuelgan de `/api/v1`, devuelven JSON con la forma `{ data, meta? }` y, salvo
+`health`, exigen un token de Supabase Auth (`Authorization: Bearer …`). Los IDs se devuelven
+como texto.
 
-| Recurso   | Rutas                                                                     |
-| --------- | ------------------------------------------------------------------------- |
-| Salud     | `GET /health`, `GET /health/ready`                                        |
-| Usuario   | `GET /me`                                                                 |
-| Knowledge | `GET/POST /knowledge`, `GET/PUT/DELETE /knowledge/:id`, `GET /tags`       |
-| Projects  | `GET/POST /projects`, `GET/PUT/DELETE /projects/:id`                      |
-| Tasks     | `GET/POST /tasks`, `GET/PUT/DELETE /tasks/:id`, `PATCH /tasks/:id/toggle` |
-| Búsqueda  | `GET /search?q=&type=all\|knowledge\|projects\|tasks&page=&pageSize=`     |
-| Dashboard | `GET /dashboard`, `GET /dashboard/metrics?tz=`                            |
+| Recurso      | Rutas                                                                     |
+| ------------ | ------------------------------------------------------------------------- |
+| Salud        | `GET /health`, `GET /health/ready` (comprueba la base)                    |
+| Usuario      | `GET /me`                                                                 |
+| Conocimiento | `GET/POST /knowledge`, `GET/PUT/DELETE /knowledge/:id`, `GET /tags`       |
+| Proyectos    | `GET/POST /projects`, `GET/PUT/DELETE /projects/:id`                      |
+| Tareas       | `GET/POST /tasks`, `GET/PUT/DELETE /tasks/:id`, `PATCH /tasks/:id/toggle` |
+| Búsqueda     | `GET /search?q=&type=all\|knowledge\|projects\|tasks&page=&pageSize=`     |
+| Hoy          | `GET /dashboard`, `GET /dashboard/metrics?tz=`                            |
 
-## Desarrollo
+`GET /dashboard/metrics?tz=America/Bogota` devuelve los totales, los gráficos de «Tu
+actividad», las tareas de hoy y vencidas, y el bloque `anillos` con el progreso del día por
+módulo (cada `valor` va de 0 a 1):
 
-Comandos disponibles en `backend/` y `frontend/`:
-
-```bash
-pnpm dev            # servidor de desarrollo
-pnpm build          # build de producción
-pnpm typecheck      # comprobación de tipos
-pnpm lint           # ESLint
-pnpm format:check   # Prettier
-pnpm test           # tests (solo backend, con Vitest)
+```json
+{
+  "data": {
+    "tasksDueToday": 2,
+    "tasksOverdue": 1,
+    "anillos": {
+      "tareas": { "valor": 0.4, "completadas": 2, "total": 5 },
+      "proyectos": { "valor": 0.5, "completadas": 3, "total": 6 },
+      "conocimiento": { "valor": 0.2857, "dias": 2 }
+    }
+  }
+}
 ```
 
-Solo en `backend/`, para la base de datos:
+- **Tareas:** completadas hoy ÷ (pendientes de hoy + vencidas + completadas hoy). Sin tareas,
+  el anillo queda lleno.
+- **Proyectos:** de las tareas de proyectos en progreso, completadas ÷ total. Sin tareas,
+  vacío.
+- **Conocimiento:** días de los últimos 7 con al menos una nota creada o editada ÷ 7.
 
-```bash
-pnpm db:migrate     # crea y aplica migraciones (desarrollo)
-pnpm db:deploy      # aplica migraciones pendientes
-pnpm db:studio      # explorador visual de Prisma
-```
+El día se calcula en la zona horaria `tz` del dispositivo. La API aplica límite de peticiones
+(en memoria, por instancia de la función) y cabeceras de seguridad.
 
-Cada push a `main` y cada pull request ejecutan en GitHub Actions el formato, el lint, los
-tipos, los tests y el build de ambos proyectos.
+## Agregar un módulo
 
-### Tests end-to-end (Playwright)
+La navegación, «Más», la columna lateral, «Hoy» y los filtros de la búsqueda se arman a partir
+de una sola lista, `MODULOS`, en `app/src/modulos/registro.ts`. Para sumar un apartado (por
+ejemplo, hábitos):
 
-`frontend/e2e/` recorre la app en un navegador real contra el stack local de Docker: login y
-logout, crear/editar/filtrar/borrar en Knowledge, Projects y Tasks, y la búsqueda global. No
-se ejecutan en el CI (necesitan Hexclave en marcha).
+1. **Carpeta:** crea `app/src/modulos/<id>/` con sus pantallas. Todas sus rutas van bajo
+   `/<id>` y llevan `name`.
+2. **Ficha:** exporta en `app/src/modulos/<id>/ficha.ts` un `ModuloApp`
+   (`app/src/modulos/tipos.ts`) con `id`, `nombre`, `color` (un token de «Órbita» o uno de
+   `MODULO_COLORES_RESERVADOS`), `icono` y `rutas`. Opcionalmente:
+   - `anillo`: su progreso del día para «Hoy» (de 0 a 1, con una etiqueta corta).
+   - `tarjetaHoy`: el componente que aporta a «Hoy».
+   - `busqueda`: el tipo que aporta a la búsqueda global.
+   - `dosPaneles`: lista y detalle lado a lado en pantallas anchas.
+3. **`MODULOS`:** suma la ficha a la lista de `registro.ts`. `validarRegistro` comprueba al
+   arrancar que el `id` y las rutas son válidos y que no pisan a otro módulo.
+4. **Si necesita datos:** en `backend/`, agrega el modelo en `prisma/schema.prisma` y una
+   migración nueva (con RLS activo y sin políticas, como las demás), y sus endpoints siguiendo
+   las capas `routes → controllers → services → repositories`. Si el anillo se calcula en el
+   servidor, súmalo al bloque `anillos` de `/dashboard/metrics`.
 
-1. Crea en Hexclave (http://localhost:8101, proyecto de la app) un usuario de prueba con email
-   y contraseña, y añádelo al `.env` de la raíz como `E2E_USER_EMAIL` y `E2E_USER_PASSWORD`.
-2. La primera vez, instala el navegador y sus dependencias del sistema:
-
-   ```bash
-   cd frontend
-   pnpm exec playwright install chromium
-   sudo env "PATH=$PATH" pnpm exec playwright install-deps chromium
-   ```
-
-3. Con el stack levantado: `cd frontend && pnpm test:e2e`.
-
-Los datos que crean llevan el prefijo `e2e-` y se borran al terminar, aunque algún test falle.
-La API limita las escrituras a 60 por minuto: si repites la suite varias veces seguidas, espera
-un minuto entre ejecuciones.
-
-## Operación
-
-[`docs/runbook.md`](./docs/runbook.md) explica cómo arrancar y actualizar la aplicación,
-configurar el acceso remoto con Tailscale (`PUBLIC_HOST`), y hacer y restaurar copias de
-seguridad con `scripts/backup.sh`, que además deja una copia cifrada (gpg, AES-256)
-fuera del equipo, por ejemplo en una carpeta sincronizada con OneDrive.
+No hace falta tocar la barra inferior, «Hoy» ni la búsqueda a mano.
 
 ## Licencia
 

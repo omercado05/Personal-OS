@@ -15,7 +15,7 @@ const users: UserService = {
   async syncFromClaims(claims) {
     return {
       id: 1n,
-      stackUserId: claims.sub,
+      authUserId: claims.sub,
       email: claims.email ?? fakeUser.email,
       displayName: claims.name ?? fakeUser.displayName,
     };

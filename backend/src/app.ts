@@ -25,11 +25,10 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: buildLoggerOptions(),
-    // No hay proxy inverso hasta la Fase 10 (Traefik/Dockploy). Confiar en
-    // `X-Forwarded-For` a ciegas dejaría a cualquier cliente rotar su IP lógica
-    // y saltarse el rate limiting; detras de un proxy habrá que reactivarlo
-    // (limitado a la red del propio proxy).
-    trustProxy: false,
+    // En Vercel la plataforma pone X-Forwarded-For con la IP real del cliente
+    // (y descarta la que mande el cliente), así que se confía en ella para que
+    // el rate limit cuente por persona y no por el proxy.
+    trustProxy: true,
   });
 
   // Serialización propia: respeta el envelope y convierte BigInt a string.

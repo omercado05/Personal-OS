@@ -1,0 +1,173 @@
+/*
+ * Estilos compartidos por las pantallas de Tareas (lista, detalle y formulario).
+ * Clases con prefijo `tareas-` porque este archivo es global (lo importan las páginas).
+ */
+.tareas-pagina {
+  --c: var(--tareas);
+}
+
+.tareas-contenedor {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.tareas-cabecera {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+.tareas-cabecera__resumen {
+  margin: 0;
+  color: var(--tenue);
+  font-size: 12px;
+}
+
+.tareas-cabecera h1 {
+  margin: 2px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Botones propios: enlaces y botones con el mismo aspecto y 44 px de alto. */
+.tareas-boton {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tactil-min);
+  padding: 0 16px;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  color: var(--texto);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tareas-boton:focus-visible {
+  outline: 2px solid var(--tareas);
+  outline-offset: 2px;
+}
+
+.tareas-boton:disabled,
+.tareas-boton[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.tareas-boton--primario {
+  border-color: var(--tareas);
+  background: var(--tareas);
+  color: var(--noche);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tareas) 35%, transparent);
+}
+
+.tareas-boton--peligro {
+  border-color: color-mix(in srgb, var(--alerta) 60%, transparent);
+  color: var(--alerta);
+}
+
+.tareas-boton ion-icon {
+  font-size: 18px;
+}
+
+/* Vidrio oscuro con la franja del color del módulo, como las tarjetas del prototipo. */
+.tareas-tarjeta {
+  position: relative;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--linea);
+  border-radius: 18px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--texto) 5%, transparent),
+    color-mix(in srgb, var(--texto) 1%, transparent)
+  );
+  overflow: hidden;
+}
+
+.tareas-tarjeta::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c);
+  box-shadow: 0 0 12px var(--c);
+}
+
+/* Estados: cargando, vacío, error y sin conexión. */
+.tareas-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 16px;
+  border: 1px dashed var(--linea);
+  border-radius: 18px;
+  color: var(--tenue);
+}
+
+.tareas-estado p {
+  margin: 0;
+}
+
+.tareas-estado__titulo {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.tareas-estado--error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--alerta) 55%, transparent);
+}
+
+.tareas-estado--error .tareas-estado__titulo {
+  color: var(--alerta);
+}
+
+.tareas-esqueleto {
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--panel) 80%, transparent),
+    color-mix(in srgb, var(--linea) 60%, transparent),
+    color-mix(in srgb, var(--panel) 80%, transparent)
+  );
+  background-size: 200% 100%;
+  animation: tareas-brillo 1.4s ease-in-out infinite;
+}
+
+@keyframes tareas-brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tareas-esqueleto {
+    animation: none;
+  }
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

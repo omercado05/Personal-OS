@@ -1,0 +1,14 @@
+{
+  "name": "migracion-mysql-supabase",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Migración única de datos del dump MySQL de la app vieja a Supabase Postgres",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

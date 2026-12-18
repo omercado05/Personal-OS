@@ -22,7 +22,7 @@ const users: UserService = {
   async syncFromClaims(claims) {
     const user: AuthenticatedUser = {
       id: 1n,
-      stackUserId: claims.sub,
+      authUserId: claims.sub,
       email: claims.email ?? null,
       displayName: claims.name ?? null,
     };
@@ -40,7 +40,7 @@ const verifier: TokenVerifier = {
   },
 };
 
-/** Servicio de conocimiento simulado (evita depender de MySQL). */
+/** Servicio de conocimiento simulado (evita depender de la base de datos). */
 function createFakeService(overrides: Partial<KnowledgeService> = {}): KnowledgeService {
   return {
     async list(_userId, query) {

@@ -7,7 +7,7 @@ interface FakeRow {
 }
 
 interface FindManyArgs {
-  where?: { createdAt?: { gte?: Date }; AND?: unknown[]; userId?: bigint };
+  where?: { createdAt?: { gte?: Date }; id?: { in: bigint[] }; userId?: bigint };
   skip?: number;
   take?: number;
 }
@@ -46,6 +46,12 @@ const prismaMock = {
 };
 
 vi.mock("../lib/prisma.js", () => ({ prisma: prismaMock }));
+
+/** El filtro de texto (SQL) se prueba en text-match.test.ts; aquí se simula. */
+const textFilterMock = vi.fn(async (kind: string, _userId: bigint, _q: string | undefined) => ({
+  id: { in: [kind === "knowledge" ? 11n : kind === "projects" ? 22n : 33n] },
+}));
+vi.mock("./text-match.js", () => ({ textFilter: textFilterMock }));
 
 const { createSearchRepository } = await import("./search.repository.js");
 
@@ -98,7 +104,7 @@ describe("searchRepository.search con type 'tasks'", () => {
     vi.clearAllMocks();
   });
 
-  it("filtra por usuario y por cada término sobre título y descripción", async () => {
+  it("filtra por usuario y por el texto solo en tareas", async () => {
     taskRows.push(task(1, 5));
 
     await createSearchRepository().search({
@@ -111,10 +117,9 @@ describe("searchRepository.search con type 'tasks'", () => {
 
     const args = prismaMock.task.findMany.mock.calls[0]?.[0] as FindManyArgs;
     expect(args.where?.userId).toBe(7n);
-    expect(args.where?.AND).toEqual([
-      { OR: [{ title: { contains: "pagar" } }, { description: { contains: "pagar" } }] },
-      { OR: [{ title: { contains: "luz" } }, { description: { contains: "luz" } }] },
-    ]);
+    expect(args.where?.id).toEqual({ in: [33n] });
+    expect(textFilterMock).toHaveBeenCalledTimes(1);
+    expect(textFilterMock).toHaveBeenCalledWith("tasks", 7n, "pagar luz");
     expect(prismaMock.knowledgeEntry.findMany).not.toHaveBeenCalled();
     expect(prismaMock.project.findMany).not.toHaveBeenCalled();
   });
@@ -228,7 +233,7 @@ describe("searchRepository.metrics: actividad mensual", () => {
   const serverTimeZone = process.env.TZ;
 
   beforeEach(() => {
-    // El servidor corre en UTC (como en Docker); el cliente está en Bogotá (UTC-5).
+    // El servidor corre en UTC (como en Vercel); el cliente está en Bogotá (UTC-5).
     process.env.TZ = "UTC";
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-15T12:00:00.000Z"));
@@ -272,6 +277,73 @@ describe("searchRepository.metrics: actividad mensual", () => {
   });
 });
 
+describe("searchRepository.metrics: anillos", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 18 dic 03:00Z = 17 dic 22:00 en Bogotá.
+    vi.setSystemTime(new Date("2026-12-18T03:00:00.000Z"));
+    knowledgeRows.length = 0;
+    projectRows.length = 0;
+    taskRows.length = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    prismaMock.task.count.mockImplementation(async () => taskRows.length);
+  });
+
+  interface CountWhere {
+    userId?: bigint;
+    status?: string;
+    dueAt?: { gte?: Date; lte?: Date; lt?: Date };
+    completedAt?: { gte?: Date; lte?: Date };
+    project?: { status?: string };
+  }
+
+  it("incluye anillos calculados en la zona del cliente", async () => {
+    // Inicio del 17 dic en Bogotá = 17 dic 05:00Z.
+    const inicioHoy = new Date("2026-12-17T05:00:00.000Z");
+    prismaMock.task.count.mockImplementation(async (args?: { where?: CountWhere }) => {
+      const where = args?.where ?? {};
+      if (where.project?.status === "in_progress") {
+        return where.status === "COMPLETED" ? 3 : 4;
+      }
+      if (where.status === "COMPLETED" && where.completedAt) {
+        return where.completedAt.gte?.getTime() === inicioHoy.getTime() ? 1 : 99;
+      }
+      if (where.status === "PENDING" && where.dueAt?.gte) {
+        return where.dueAt.gte.getTime() === inicioHoy.getTime() ? 2 : 99;
+      }
+      if (where.status === "PENDING" && where.dueAt?.lt) {
+        return where.dueAt.lt.getTime() === inicioHoy.getTime() ? 1 : 99;
+      }
+      return 0;
+    });
+    // Nota editada hoy (hora local) y otra creada hace 2 días.
+    knowledgeRows.push({
+      id: 1n,
+      createdAt: new Date("2026-12-15T15:00:00.000Z"),
+      updatedAt: new Date("2026-12-17T20:00:00.000Z"),
+    });
+
+    const metrics = await createSearchRepository().metrics(7n, 6, "America/Bogota");
+
+    expect(metrics.anillos.tareas).toEqual({ valor: 0.25, completadas: 1, total: 4 });
+    expect(metrics.anillos.proyectos).toEqual({ valor: 0.75, completadas: 3, total: 4 });
+    expect(metrics.anillos.conocimiento).toEqual({ dias: 2, valor: 2 / 7 });
+    const knowledgeCall = prismaMock.knowledgeEntry.findMany.mock.calls.find(
+      (call) => (call[0] as { where?: { updatedAt?: unknown } }).where?.updatedAt,
+    )?.[0] as { where: { userId: bigint; updatedAt: { gte: Date } } };
+    expect(knowledgeCall.where.userId).toBe(7n);
+    // Ventana: inicio del día local menos 6 días (11 dic 00:00 en Bogotá).
+    expect(knowledgeCall.where.updatedAt.gte).toEqual(new Date("2026-12-11T05:00:00.000Z"));
+    const countCalls = prismaMock.task.count.mock.calls as unknown as [{ where: CountWhere }][];
+    for (const [args] of countCalls) {
+      expect(args.where.userId).toBe(7n);
+    }
+  });
+});
+
 describe("searchRepository.search con varias palabras", () => {
   beforeEach(() => {
     knowledgeRows.length = 0;
@@ -284,53 +356,22 @@ describe("searchRepository.search con varias palabras", () => {
     return createSearchRepository().search({ userId: 1n, q, type, page: 1, pageSize: 10 });
   }
 
-  it("exige cada palabra en conocimiento, en cualquier orden", async () => {
+  it("aplica el filtro de texto de cada tipo a findMany y count", async () => {
     await search("docker backup");
-
-    const { where } = prismaMock.knowledgeEntry.findMany.mock.calls[0]![0];
-    expect(where?.AND).toHaveLength(2);
-    expect(where?.AND?.[0]).toEqual({
-      OR: [
-        { title: { contains: "docker" } },
-        { content: { contains: "docker" } },
-        { tags: { some: { tag: { name: { contains: "docker" } } } } },
-      ],
-    });
-  });
-
-  it("exige cada palabra en proyectos", async () => {
-    await search("docker backup");
-
-    const { where } = prismaMock.project.findMany.mock.calls[0]![0];
-    expect(where?.AND).toHaveLength(2);
-    expect(where?.AND?.[0]).toEqual({
-      OR: [
-        { name: { contains: "docker" } },
-        { description: { contains: "docker" } },
-        { technologies: { some: { name: { contains: "docker" } } } },
-      ],
-    });
-  });
-
-  it("busca etiquetas y tecnologías en minúsculas", async () => {
-    await search("Docker");
 
     const knowledgeWhere = prismaMock.knowledgeEntry.findMany.mock.calls[0]![0].where;
     const projectWhere = prismaMock.project.findMany.mock.calls[0]![0].where;
-    expect(knowledgeWhere?.AND?.[0]).toMatchObject({
-      OR: [
-        { title: { contains: "Docker" } },
-        { content: { contains: "Docker" } },
-        { tags: { some: { tag: { name: { contains: "docker" } } } } },
-      ],
-    });
-    expect(projectWhere?.AND?.[0]).toMatchObject({
-      OR: [
-        { name: { contains: "Docker" } },
-        { description: { contains: "Docker" } },
-        { technologies: { some: { name: { contains: "docker" } } } },
-      ],
-    });
+    expect(knowledgeWhere).toEqual({ userId: 1n, id: { in: [11n] } });
+    expect(projectWhere).toEqual({ userId: 1n, id: { in: [22n] } });
+    expect(prismaMock.knowledgeEntry.count).toHaveBeenCalledWith({ where: knowledgeWhere });
+    expect(prismaMock.project.count).toHaveBeenCalledWith({ where: projectWhere });
+  });
+
+  it("no consulta el texto de los tipos que no se buscan", async () => {
+    textFilterMock.mockClear();
+    await search("docker", "projects");
+    expect(textFilterMock).toHaveBeenCalledTimes(1);
+    expect(textFilterMock).toHaveBeenCalledWith("projects", 1n, "docker");
   });
 
   it("el snippet encuentra la palabra sin distinguir mayúsculas ni tildes", async () => {

@@ -6,13 +6,14 @@ import type {
   TaskStatus,
 } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { everyTermMatches, searchTerms } from "../lib/text-search.js";
 import {
   endOfDayInTimeZone,
   formatDateInTimeZone,
   resolveTimeZone,
   startOfDayInTimeZone,
 } from "../lib/timezone.js";
+
+import { textFilter } from "./text-match.js";
 
 /** Tarea con su proyecto (opcional) resuelto. */
 export type TaskWithProject = Task & { project: Project | null };
@@ -135,12 +136,7 @@ export function createTaskRepository(): TaskRepository {
         userId: params.userId,
         ...(params.priority ? { priority: params.priority } : {}),
         ...(params.projectId ? { projectId: params.projectId } : {}),
-        ...(params.q
-          ? everyTermMatches(searchTerms(params.q), (term) => [
-              { title: { contains: term } },
-              { description: { contains: term } },
-            ])
-          : {}),
+        ...(await textFilter("tasks", params.userId, params.q)),
         ...(dueAt ? { dueAt } : {}),
         // `overdue` y `dueToday` solo consideran tareas pendientes.
         ...(params.overdue || params.dueToday
@@ -172,12 +168,7 @@ export function createTaskRepository(): TaskRepository {
         status: "PENDING",
         ...(params.priority ? { priority: params.priority } : {}),
         ...(params.projectId ? { projectId: params.projectId } : {}),
-        ...(params.q
-          ? everyTermMatches(searchTerms(params.q), (term) => [
-              { title: { contains: term } },
-              { description: { contains: term } },
-            ])
-          : {}),
+        ...(await textFilter("tasks", params.userId, params.q)),
         dueAt: dueAt ? { not: null, ...dueAt } : { not: null },
       };
 

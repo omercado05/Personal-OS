@@ -17,7 +17,7 @@ const users: UserService = {
   async syncFromClaims(claims) {
     const user: AuthenticatedUser = {
       id: 1n,
-      stackUserId: claims.sub,
+      authUserId: claims.sub,
       email: claims.email ?? null,
       displayName: claims.name ?? null,
     };
@@ -70,12 +70,25 @@ function createFakeService(overrides: Partial<SearchService> = {}): SearchServic
         activity: [],
         tasksDueToday: 0,
         tasksOverdue: 0,
+        anillos: anillosVacios,
       };
       return result;
     },
     ...overrides,
   };
 }
+
+const anillosVacios: DashboardMetricsDto["anillos"] = {
+  tareas: { valor: 1, completadas: 0, total: 0 },
+  proyectos: { valor: 0, completadas: 0, total: 0 },
+  conocimiento: { valor: 0, dias: 0 },
+};
+
+const anillosEjemplo: DashboardMetricsDto["anillos"] = {
+  tareas: { valor: 0.25, completadas: 1, total: 4 },
+  proyectos: { valor: 0.75, completadas: 3, total: 4 },
+  conocimiento: { valor: 2 / 7, dias: 2 },
+};
 
 function buildAppWith(service: SearchService): FastifyInstance {
   return buildApp({
@@ -188,6 +201,7 @@ describe("rutas de search y dashboard (protegidas)", () => {
             activity: [{ month: "2026-10", knowledge: 3, projects: 2 }],
             tasksDueToday: 4,
             tasksOverdue: 1,
+            anillos: anillosEjemplo,
           };
         },
       }),
@@ -206,6 +220,7 @@ describe("rutas de search y dashboard (protegidas)", () => {
         activity: [{ month: "2026-10", knowledge: 3, projects: 2 }],
         tasksDueToday: 4,
         tasksOverdue: 1,
+        anillos: anillosEjemplo,
       },
     });
   });
@@ -223,6 +238,7 @@ describe("rutas de search y dashboard (protegidas)", () => {
             activity: [],
             tasksDueToday: 0,
             tasksOverdue: 0,
+            anillos: anillosVacios,
           };
         },
       }),

@@ -17,12 +17,20 @@ export function searchTerms(q: string): string[] {
 }
 
 /**
- * Construye un filtro where que exige que cada término cumpla al menos
- * una de las condiciones devueltas por `conditionsFor`, en cualquier orden.
+ * Pliega un carácter (sin mayúsculas ni tilde) conservando la longitud del texto.
+ * La ñ es una letra propia, no una n con tilde: se conserva (año ≠ ano). La
+ * función SQL `public.sin_tildes` hace lo mismo en la base de datos (ver
+ * `fold-cases.ts`).
  */
-export function everyTermMatches<W>(
-  terms: string[],
-  conditionsFor: (term: string) => W[],
-): { AND: { OR: W[] }[] } {
-  return { AND: terms.map((term) => ({ OR: conditionsFor(term) })) };
+function foldChar(char: string): string {
+  if (char === "ñ" || char === "Ñ") {
+    return "ñ";
+  }
+  const folded = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return folded.length === char.length ? folded : char;
+}
+
+/** Texto sin distinguir mayúsculas ni tildes; mantiene los índices del original. */
+export function fold(text: string): string {
+  return Array.from(text, foldChar).join("");
 }

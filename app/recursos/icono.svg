@@ -1,0 +1,12 @@
+<!--
+  Ícono de Personal OS «Órbita»: un núcleo con su órbita y un satélite, en el color «notas» (#8B7CFF).
+  El fondo es transparente a propósito: `pnpm android:iconos` lo compone sobre «noche»
+  (#070B1C) para el ícono adaptativo y el splash.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g transform="rotate(-25 512 512)" fill="none" stroke="#8B7CFF" stroke-width="44" stroke-linecap="round">
+    <ellipse cx="512" cy="512" rx="400" ry="160" />
+  </g>
+  <circle cx="512" cy="512" r="118" fill="#8B7CFF" />
+  <circle cx="830" cy="304" r="58" fill="#8B7CFF" />
+</svg>

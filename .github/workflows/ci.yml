@@ -1,5 +1,6 @@
-# CI de Personal OS: comprueba formato, lint, tipos, tests y build de cada app.
-# Backend y frontend son proyectos independientes (ADR-006), así que van en jobs separados.
+# CI de Personal OS: comprueba formato, lint, tipos, tests y build de cada proyecto.
+# La API (backend/) y la app (app/) son proyectos independientes, así que van en jobs
+# separados. Ninguno necesita base de datos: los tests inyectan sus dependencias.
 name: CI
 
 on:
@@ -15,14 +16,6 @@ permissions:
   contents: read
 
 jobs:
-  scripts:
-    name: Scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      # Copia cifrada de los backups (gpg viene instalado en el runner).
-      - run: ./scripts/tests/backup-offsite.test.sh
-
   backend:
     name: Backend
     runs-on: ubuntu-latest
@@ -51,20 +44,20 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  frontend:
-    name: Frontend
+  app:
+    name: App
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: app
     steps:
       - uses: actions/checkout@v6
 
       - uses: pnpm/action-setup@v6
         with:
-          package_json_file: frontend/package.json
+          package_json_file: app/package.json
           cache: true
-          cache_dependency_path: frontend/pnpm-lock.yaml
+          cache_dependency_path: app/pnpm-lock.yaml
 
       - uses: actions/setup-node@v6
         with:
@@ -74,12 +67,26 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # Vitest fija sus propias variables VITE_* (sin `.env`).
       - run: pnpm test
-      # `next build` exige las variables públicas de Hexclave; en CI basta con
-      # valores de relleno porque solo se comprueba que la app compila.
+      # Vite incrusta las variables VITE_* al compilar; en CI basta con valores de
+      # relleno porque solo se comprueba que la app compila.
       - run: pnpm build
         env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
-          NEXT_PUBLIC_HEXCLAVE_API_URL: http://localhost:8102
-          NEXT_PUBLIC_HEXCLAVE_PROJECT_ID: ci-placeholder
-          NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY: ci-placeholder
+          VITE_API_URL: http://localhost:4000
+          VITE_SUPABASE_URL: http://localhost:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+  migracion:
+    name: Migración de datos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # Solo usa módulos de Node y un dump sintético: no instala `pg` ni se conecta a nada.
+      # El patrón va entre comillas para que lo expanda `node --test`, no la shell.
+      - run: node --test "scripts/migracion/*.test.mjs"

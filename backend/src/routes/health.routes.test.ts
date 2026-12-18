@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { createHealthService } from "../services/health.service.js";
 
-/** App con un "ping" a base de datos simulado, para no depender de MySQL. */
+/** App con un "ping" a base de datos simulado, para no depender de Postgres. */
 function buildTestApp(pinger: () => Promise<boolean>): FastifyInstance {
   return buildApp({ dependencies: { health: createHealthService(pinger) } });
 }

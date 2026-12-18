@@ -16,9 +16,13 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // `prisma generate` no necesita una base de datos real; el fallback evita
-    // fallar durante el build de Docker cuando aún no hay DATABASE_URL.
-    url: process.env.DATABASE_URL ?? "mysql://user:password@localhost:3306/personal_os",
+    // La CLI migra por DIRECT_URL (pooler en modo sesión, puerto 5432): el pooler en
+    // modo transacción no admite migraciones. `prisma generate` no necesita base
+    // de datos; el último fallback evita fallar en CI sin variables.
+    url:
+      process.env.DIRECT_URL ??
+      process.env.DATABASE_URL ??
+      "postgresql://user:password@localhost:5432/postgres",
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });

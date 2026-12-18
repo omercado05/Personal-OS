@@ -1,24 +1,35 @@
 import { z } from "zod";
 
+/** Normaliza a `undefined` los claims opcionales emitidos como `null`. */
+const optionalClaim = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined);
+
 /**
- * Claims relevantes de un *access token* de Hexclave.
+ * Claims relevantes de un *access token* de Supabase Auth.
  *
- * El token es emitido por Hexclave y verificamos su firma antes de leer sus
- * claims; aun así, validamos los campos con Zod para no confiar en la forma
- * del payload. Ver `DEVELOPMENT_PLAN.md` §8.3.
+ * Verificamos la firma antes de leer los claims; aun así, validamos la forma
+ * del payload con Zod. Solo se aceptan tokens de una sesión de usuario
+ * (`role: "authenticated"`): los de la clave anónima u otros roles no
+ * identifican a nadie y se rechazan.
  */
-export const accessTokenClaimsSchema = z.object({
-  /** Identificador del usuario (`stack_user_id`). */
-  sub: z.string().min(1),
-  // Hexclave puede emitir estos claims como `null`; los normalizamos a `undefined`.
-  email: z
-    .string()
-    .nullish()
-    .transform((value) => value ?? undefined),
-  name: z
-    .string()
-    .nullish()
-    .transform((value) => value ?? undefined),
-});
+export const accessTokenClaimsSchema = z
+  .object({
+    /** Identificador del usuario en Supabase (`users.auth_user_id`). */
+    sub: z.string().min(1),
+    role: z.literal("authenticated"),
+    email: optionalClaim,
+    name: optionalClaim,
+    user_metadata: z
+      .object({ full_name: optionalClaim })
+      .nullish()
+      .transform((value) => value ?? undefined),
+  })
+  .transform(({ sub, email, name, user_metadata }) => ({
+    sub,
+    email,
+    name: user_metadata?.full_name ?? name,
+  }));
 
 export type AccessTokenClaims = z.infer<typeof accessTokenClaimsSchema>;

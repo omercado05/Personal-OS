@@ -64,7 +64,7 @@ function alTocar(evento: MouseEvent, destino: Destino, navegar: (e?: MouseEvent)
   flex: none;
   flex-direction: column;
   width: 240px;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 14px 20px;
+  padding: calc(24px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 14px 20px;
   border-right: 1px solid var(--linea);
   background: rgba(7, 11, 28, 0.78);
   backdrop-filter: blur(12px);

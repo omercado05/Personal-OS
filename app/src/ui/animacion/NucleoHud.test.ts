@@ -43,6 +43,14 @@ describe("NucleoHud", () => {
     envoltura.unmount();
   });
 
+  it("oculta el trazo de un anillo en 0 para que no quede un punto", () => {
+    const anillos = [{ ...ANILLOS[0]!, valor: 0 }, ANILLOS[1]!];
+    const envoltura = mount(NucleoHud, { props: { anillos, centro: 25 } });
+    expect(envoltura.get('[data-id="tareas"]').classes()).toContain("anillo--vacio");
+    expect(envoltura.get('[data-id="proyectos"]').classes()).not.toContain("anillo--vacio");
+    envoltura.unmount();
+  });
+
   it("actualiza el offset al cambiar el valor", async () => {
     const envoltura = mount(NucleoHud, { props: { anillos: ANILLOS, centro: 58 } });
     await envoltura.setProps({

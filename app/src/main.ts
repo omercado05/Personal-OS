@@ -22,6 +22,8 @@ import "@ionic/vue/css/core.css";
 import "@ionic/vue/css/normalize.css";
 import "@ionic/vue/css/structure.css";
 import "@ionic/vue/css/typography.css";
+/* Clase `ion-padding`: sin este archivo las páginas quedan pegadas a los bordes. */
+import "@ionic/vue/css/padding.css";
 
 /* Tema «Órbita»: fuentes, tokens y el puente con las variables de Ionic */
 import "./ui/tema/fuentes";

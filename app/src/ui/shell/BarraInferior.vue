@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   display: flex;
   justify-content: space-around;
-  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   border-top: 1px solid var(--linea);
   background: rgba(7, 11, 28, 0.78);
   backdrop-filter: blur(12px);

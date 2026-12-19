@@ -177,6 +177,7 @@ onBeforeUnmount(() => {
         :key="a.id"
         :ref="(el) => registrar(a.id, el)"
         class="anillo"
+        :class="{ 'anillo--vacio': a.valor <= 0 }"
         :data-id="a.id"
         cx="125"
         cy="125"
@@ -222,6 +223,11 @@ onBeforeUnmount(() => {
   transform: rotate(-90deg);
   transform-origin: 125px 125px;
   filter: drop-shadow(0 0 6px currentColor);
+}
+
+/* Con 0 el extremo redondeado del trazo dejaría un punto que parece avance. */
+.anillo--vacio {
+  opacity: 0;
 }
 
 .centro {

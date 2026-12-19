@@ -51,6 +51,10 @@ const envSchema = z.object({
   SUPABASE_JWKS_URL: optionalUrl,
   SUPABASE_JWT_ISSUER: optionalString,
   SUPABASE_JWT_AUDIENCE: optionalString,
+
+  // Clave de la cuenta de servicio de Firebase (el JSON completo). Sin ella la API
+  // funciona igual, pero no envía recordatorios.
+  FIREBASE_SERVICE_ACCOUNT: optionalString,
 });
 
 export type NodeEnv = z.infer<typeof envSchema>["NODE_ENV"];
@@ -83,6 +87,7 @@ export const env = {
     issuer: raw.SUPABASE_JWT_ISSUER,
     audience: raw.SUPABASE_JWT_AUDIENCE,
   },
+  firebaseServiceAccount: raw.FIREBASE_SERVICE_ACCOUNT,
 } as const;
 
 export type Env = typeof env;

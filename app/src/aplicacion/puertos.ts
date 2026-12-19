@@ -170,3 +170,21 @@ export interface DashboardPuerto {
   resumen(): Promise<ResumenDashboard>;
   metricas(): Promise<MetricasDashboard>;
 }
+
+/** Lector de huella del teléfono. */
+export interface HuellaPuerto {
+  /** Hay lector y al menos una huella registrada. */
+  disponible(): Promise<boolean>;
+  /** Pide la huella; `false` si se cancela o no coincide. */
+  pedir(): Promise<boolean>;
+}
+
+/** Avisos del teléfono (tareas por vencer). */
+export interface AvisosPuerto {
+  /** Pide el permiso la primera vez y registra este teléfono. Se puede llamar varias veces. */
+  activar(): Promise<void>;
+  /** Este teléfono deja de recibir avisos de la cuenta. Necesita la sesión abierta. */
+  desactivar(): Promise<void>;
+  /** Avisa con la ruta de la tarea cuando se toca una notificación. */
+  alTocar(abrir: (ruta: string) => void): void;
+}

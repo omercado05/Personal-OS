@@ -19,6 +19,10 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    // Con la app abierta el aviso también se ve en la barra de notificaciones.
+    PushNotifications: {
+      presentationOptions: ["alert", "sound"],
+    },
     SplashScreen: {
       backgroundColor: NOCHE,
       launchShowDuration: 1000,

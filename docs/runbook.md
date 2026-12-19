@@ -113,6 +113,21 @@ Cada día a las 12:00 UTC Vercel llama a `/api/v1/health/ready`, que hace `SELEC
 
 ---
 
+### Recordatorios de tareas
+
+La migración `0004_recordatorios` programa en Supabase (`pg_cron`) una revisión por minuto. Si hay
+una tarea pendiente que vence en la próxima hora, llama a `POST /api/v1/internal/recordatorios` y la
+API manda el aviso por Firebase. El secreto de esa llamada lo genera la base y vive en Vault
+(`recordatorios_cron`). La API necesita `FIREBASE_SERVICE_ACCOUNT` (el JSON de la cuenta de
+servicio). Si cambia la dirección de la API, hay que volver a programar el trabajo `recordatorios`.
+
+Para ver si funciona, en el editor SQL:
+
+```sql
+select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
+select status_code, content, created from net._http_response order by created desc limit 5;
+```
+
 ## 5. Rotar claves
 
 Después de cualquier rotación, ejecuta la prueba de humo (§8).

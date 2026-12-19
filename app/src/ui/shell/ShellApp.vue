@@ -74,6 +74,10 @@ const claveRuta = (ruta: RouteLocationNormalizedLoaded) => claveDeVista(ruta, am
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  /* Android 15+ dibuja la app detrás de la barra de estado. Va como margen porque las
+     páginas son absolutas y no respetan el relleno de su contenedor. Capacitor publica
+     `--safe-area-inset-*`; en la web queda `env()`. */
+  margin-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 </style>
 

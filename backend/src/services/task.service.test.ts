@@ -15,6 +15,7 @@ function task(overrides: Partial<TaskWithProject> = {}): TaskWithProject {
     priority: "MEDIUM",
     dueAt: new Date("2026-10-16T14:00:00.000Z"),
     completedAt: null,
+    remindedFor: null,
     createdAt: new Date("2026-10-16T00:00:00.000Z"),
     updatedAt: new Date("2026-10-16T00:00:00.000Z"),
     project: null,

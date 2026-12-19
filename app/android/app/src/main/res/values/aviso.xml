@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- `notas` de Órbita: tiñe el ícono de los avisos. -->
+    <color name="aviso">#8B7CFF</color>
+</resources>

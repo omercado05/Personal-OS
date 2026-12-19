@@ -30,6 +30,7 @@ import { usarDependencias } from "../../dependencias";
 import type { MetricasDashboard } from "../../dominio/modelos";
 import { MODULOS } from "../../modulos/registro";
 import NucleoHud from "../animacion/NucleoHud.vue";
+import { alVolver } from "../shell/al-volver";
 
 // Diferido: trae Chart.js, que no hace falta para pintar el núcleo.
 const TuActividad = defineAsyncComponent(() => import("./TuActividad.vue"));
@@ -102,9 +103,13 @@ async function cargarMetricas(): Promise<void> {
 }
 
 /** Pull-to-refresh: recarga las métricas y vuelve a montar todas las tarjetas. */
-async function refrescar(evento: RefresherCustomEvent): Promise<void> {
+async function recargarTodo(): Promise<void> {
   remontar(conTarjeta.filter((m) => !TARJETAS_CON_METRICAS.has(m.id)).map((m) => m.id));
   await cargarMetricas();
+}
+
+async function refrescar(evento: RefresherCustomEvent): Promise<void> {
+  await recargarTodo();
   await evento.target.complete();
 }
 
@@ -122,6 +127,7 @@ function propsTarjeta(id: string): Record<string, unknown> {
 }
 
 onMounted(() => void cargarMetricas());
+alVolver(() => void recargarTodo());
 onBeforeUnmount(() => {
   activa = false;
 });

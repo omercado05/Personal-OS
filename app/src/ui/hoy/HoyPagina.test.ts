@@ -153,7 +153,7 @@ describe("HoyPagina", () => {
     const { envoltura } = await montar(async () => metricas(0.25));
 
     expect(envoltura.get("h1").text()).toBe("Hoy");
-    expect(envoltura.get(".hoy__fecha").text()).toMatch(/^[A-ZÁÉÍÓÚ][a-zé]+ \d{1,2} de [a-z]+$/);
+    expect(envoltura.get(".hoy__fecha").text()).toMatch(/^[A-ZÁÉÍÓÚ][a-záé]+ \d{1,2} de [a-z]+$/);
     const enlaces = envoltura.findAll("a.hoy__acceso").map((a) => a.attributes("href"));
     expect(enlaces).toEqual(["/buscar", "/cuenta"]);
   });

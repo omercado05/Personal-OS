@@ -19,6 +19,7 @@ import {
   type KnowledgeCategory,
 } from "../../dominio/constantes";
 import type { Etiqueta, MetaLista, NotaConocimiento } from "../../dominio/modelos";
+import { alVolver } from "../../ui/shell/al-volver";
 import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import { rutaDetalle, rutaNueva } from "./navegacion";
 import "./conocimiento.css";
@@ -141,10 +142,12 @@ onMounted(() => {
 });
 
 // En pantallas anchas la lista queda montada junto al detalle: recarga cuando este avisa.
-alCambiarDatos(() => {
+function recargar(): void {
   void cargar();
   void cargarEtiquetas();
-});
+}
+alCambiarDatos(recargar);
+alVolver(recargar);
 
 onBeforeUnmount(() => {
   cancelarEspera();

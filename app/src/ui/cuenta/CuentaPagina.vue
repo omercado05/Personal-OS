@@ -23,7 +23,7 @@ import {
   type NivelAnimacion,
 } from "../animacion/preferencia";
 
-const { auth } = usarDependencias();
+const { auth, bloqueo } = usarDependencias();
 const router = useRouter();
 const { nivel, elegido, elegir } = useAnimaciones();
 
@@ -41,6 +41,23 @@ onMounted(async () => {
     cargandoCorreo.value = false;
   }
 });
+
+// --- Huella --------------------------------------------------------------------------------
+
+/** Solo se ofrece en teléfonos con una huella registrada. */
+const hayHuella = ref(false);
+const conHuella = ref(false);
+
+onMounted(async () => {
+  hayHuella.value = await bloqueo.disponible();
+  conHuella.value = await bloqueo.activado();
+});
+
+async function alternarHuella(evento: Event): Promise<void> {
+  const casilla = evento.target as HTMLInputElement;
+  if (await bloqueo.cambiar(casilla.checked)) conHuella.value = casilla.checked;
+  else casilla.checked = conHuella.value;
+}
 
 // --- Cambiar clave -------------------------------------------------------------------------
 
@@ -168,6 +185,17 @@ onBeforeUnmount(() => flujo.value?.destruir());
             </ion-button>
           </div>
         </form>
+      </section>
+
+      <section v-if="hayHuella" class="cuenta__bloque" aria-labelledby="cuenta-huella">
+        <h2 id="cuenta-huella" class="cuenta__subtitulo">Huella</h2>
+        <label class="cuenta__opcion" :class="{ 'cuenta__opcion--activa': conHuella }">
+          <input type="checkbox" :checked="conHuella" @change="alternarHuella" />
+          <span>
+            <b>Entrar con huella</b>
+            <small>Se pide al abrir la app. Tu clave sigue sirviendo si el sensor falla.</small>
+          </span>
+        </label>
       </section>
 
       <section data-entrada class="cuenta__bloque">

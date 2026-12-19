@@ -20,6 +20,7 @@ import {
   type ProjectStatus,
 } from "../../dominio/constantes";
 import type { MetaLista, Proyecto } from "../../dominio/modelos";
+import { alVolver } from "../../ui/shell/al-volver";
 import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import AvisoProyectos from "./AvisoProyectos.vue";
 import { fechaCorta } from "./fechas";
@@ -134,10 +135,12 @@ onMounted(() => {
   void contarEnCurso();
 });
 
-alCambiarDatos(() => {
+function recargar(): void {
   void cargar();
   void contarEnCurso();
-});
+}
+alCambiarDatos(recargar);
+alVolver(recargar);
 
 const hayMas = computed(() => meta.value !== null && meta.value.page < meta.value.totalPages);
 const vacio = computed(() => !cargando.value && !error.value && proyectos.value.length === 0);

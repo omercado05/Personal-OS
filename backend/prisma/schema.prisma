@@ -26,6 +26,7 @@ model User {
   knowledgeEntries KnowledgeEntry[]
   projects         Project[]
   tasks            Task[]
+  pushDevices      PushDevice[]
 
   @@map("users")
 }
@@ -122,6 +123,8 @@ model Task {
   priority    TaskPriority  @default(MEDIUM)
   dueAt       DateTime?     @map("due_at")
   completedAt DateTime?     @map("completed_at")
+  /// Vencimiento para el que ya se envió el aviso (ver recordatorio.repository.ts).
+  remindedFor DateTime?     @map("reminded_for")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
 
@@ -133,3 +136,16 @@ model Task {
   @@map("tasks")
 }
 
+/// Teléfono que recibe avisos. El token lo entrega Firebase a la app de Android.
+model PushDevice {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  token     String   @unique @db.VarChar(4096)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
+}

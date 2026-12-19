@@ -31,6 +31,7 @@ import { diasDeSemana, rangoDelDia, rangoDeSemana } from "../../aplicacion/tarea
 import { usarDependencias } from "../../dependencias";
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskPriority } from "../../dominio/constantes";
 import type { Tarea } from "../../dominio/modelos";
+import { alVolver } from "../../ui/shell/al-volver";
 import { alCambiarDatos } from "../../ui/shell/cambios-paneles";
 import FilaTarea from "./FilaTarea.vue";
 import TiraSemanal from "./TiraSemanal.vue";
@@ -198,10 +199,12 @@ onMounted(() => {
   void cargarConteos();
 });
 
-alCambiarDatos(() => {
+function recargar(): void {
   void cargar();
   void cargarConteos();
-});
+}
+alCambiarDatos(recargar);
+alVolver(recargar);
 </script>
 
 <template>

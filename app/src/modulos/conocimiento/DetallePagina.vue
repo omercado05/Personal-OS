@@ -13,6 +13,7 @@ import { mensajeDeFallo, tipoDeFallo } from "../../aplicacion/conocimiento/error
 import { usarDependencias } from "../../dependencias";
 import { KNOWLEDGE_CATEGORY_LABELS } from "../../dominio/constantes";
 import type { NotaConocimiento } from "../../dominio/modelos";
+import { alVolver } from "../../ui/shell/al-volver";
 import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { rutaEditar, rutaLista, volverA } from "./navegacion";
 import "./conocimiento.css";
@@ -82,6 +83,7 @@ async function confirmarBorrado(): Promise<void> {
 }
 
 onMounted(() => void cargar());
+alVolver(() => void cargar());
 onBeforeUnmount(() => {
   activa = false;
 });

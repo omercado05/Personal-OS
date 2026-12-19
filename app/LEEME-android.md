@@ -22,6 +22,12 @@ del APK (se ve sin internet) y habla con la API de Vercel. Identificador
 Vite incrusta las variables `VITE_*` al compilar. Para el APK hacen falta los valores reales,
 que son públicos: copia `.env.example` a `.env.local` (una sola vez).
 
+## Avisos (Firebase)
+
+Los avisos necesitan `app/android/app/google-services.json`, que se descarga de la consola de
+Firebase (Configuración del proyecto → Tus apps) y no se sube al repositorio. Sin ese archivo el
+APK se compila igual, pero con los avisos apagados: es el caso del APK que genera GitHub.
+
 ## APK de depuración
 
 Desde `app/`:

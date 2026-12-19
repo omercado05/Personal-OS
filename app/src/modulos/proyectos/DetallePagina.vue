@@ -27,6 +27,7 @@ import {
 import { usarDependencias } from "../../dependencias";
 import { PROJECT_STATUS_LABELS, TASK_PRIORITY_LABELS } from "../../dominio/constantes";
 import type { Proyecto, Tarea } from "../../dominio/modelos";
+import { alVolver } from "../../ui/shell/al-volver";
 import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import AvisoProyectos from "./AvisoProyectos.vue";
 import { fechaConHora, fechaCorta } from "./fechas";
@@ -93,6 +94,7 @@ function reintentar(): void {
 }
 
 onMounted(reintentar);
+alVolver(reintentar);
 
 const hechas = computed(() => tareas.value.filter((t) => t.status === "COMPLETED").length);
 const avance = computed(() => progreso(hechas.value, tareas.value.length));

@@ -4,7 +4,7 @@
  * (así la guardia decide antes de pintar y no parpadea una pantalla protegida).
  */
 import { IonicVue } from "@ionic/vue";
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 
 import App from "./App.vue";
 import { CLAVE_DEPENDENCIAS, crearDependencias } from "./dependencias";
@@ -15,7 +15,8 @@ import { CLAVE_AUTH } from "./ui/acceso/claves";
 import { crearGuardiaSesion } from "./ui/acceso/guardia";
 import { registrarFuenteCiclo } from "./ui/animacion/ciclo-app";
 import { configurarAnimaciones } from "./ui/animacion/preferencia";
-import { raicesDeNavegacion, registrarBotonAtras } from "./ui/shell/boton-atras";
+import { escucharRegreso } from "./ui/shell/al-volver";
+import { entornoCapacitor, raicesDeNavegacion, registrarBotonAtras } from "./ui/shell/boton-atras";
 
 /* CSS base de Ionic (requerido) */
 import "@ionic/vue/css/core.css";
@@ -45,12 +46,29 @@ function arrancar(): void {
     },
   });
 
-  const router = crearRouter(MODULOS, crearGuardiaSesion(deps.auth));
-  conectarExpiracion(deps.auth, router);
-  registrarBotonAtras(router, raicesDeNavegacion(MODULOS));
   // En Android, `pause`/`resume` nativos además de `visibilitychange` (ver ciclo-app.ts).
   const cicloNativo = fuenteCicloNativa();
-  if (cicloNativo) registrarFuenteCiclo(cicloNativo);
+  const router = crearRouter(MODULOS, crearGuardiaSesion(deps.auth));
+  conectarExpiracion(deps.auth, router);
+  // Bloqueada, «atrás» sale de la app en vez de navegar por debajo de la pantalla de huella.
+  const { bloqueada } = deps.bloqueo;
+  registrarBotonAtras(
+    router,
+    raicesDeNavegacion(MODULOS),
+    cicloNativo && {
+      ...entornoCapacitor,
+      escuchar: (oyente) =>
+        entornoCapacitor.escuchar(() => (bloqueada.value ? entornoCapacitor.salir() : oyente())),
+    },
+  );
+  if (cicloNativo) {
+    registrarFuenteCiclo(cicloNativo);
+    escucharRegreso((ausencia) => void deps.bloqueo.alVolver(ausencia));
+  }
+  // Sin sesión no queda nada que proteger y hay que poder ver el login.
+  deps.auth.alExpirar(() => deps.bloqueo.liberar());
+  // Se engancha ya: el toque que abrió la app llega en cuanto hay quien lo escuche.
+  deps.avisos?.alTocar((ruta) => void router.push(ruta));
 
   // `hardwareBackButton: false`: el botón «atrás» lo maneja solo `registrarBotonAtras`; con el
   // de Ionic encendido, una pulsación se procesaría dos veces.
@@ -58,7 +76,19 @@ function arrancar(): void {
   app.provide(CLAVE_DEPENDENCIAS, deps);
   app.provide(CLAVE_AUTH, deps.auth);
 
-  void router.isReady().then(() => app.mount("#app"));
+  void Promise.all([router.isReady(), deps.bloqueo.revisar()]).then(() => {
+    app.mount("#app");
+    // El permiso de avisos se pide ya dentro de la app, no encima del login ni de la huella.
+    watch(
+      [bloqueada, router.currentRoute],
+      () => {
+        if (!bloqueada.value && !router.currentRoute.value.meta.publica) {
+          void deps.avisos?.activar();
+        }
+      },
+      { immediate: true },
+    );
+  });
 }
 
 try {

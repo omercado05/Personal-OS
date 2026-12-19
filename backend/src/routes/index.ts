@@ -7,6 +7,10 @@ import type { RateLimits } from "../middleware/rate-limit.js";
 import { createHealthService, type HealthService } from "../services/health.service.js";
 import { createKnowledgeService, type KnowledgeService } from "../services/knowledge.service.js";
 import { createProjectService, type ProjectService } from "../services/project.service.js";
+import {
+  createRecordatorioService,
+  type RecordatorioService,
+} from "../services/recordatorio.service.js";
 import { createSearchService, type SearchService } from "../services/search.service.js";
 import { createTaskService, type TaskService } from "../services/task.service.js";
 import { createUserService } from "../services/user.service.js";
@@ -14,6 +18,7 @@ import { healthRoutes } from "./health.routes.js";
 import { knowledgeRoutes } from "./knowledge.routes.js";
 import { meRoutes } from "./me.routes.js";
 import { projectRoutes } from "./project.routes.js";
+import { recordatorioRoutes } from "./recordatorio.routes.js";
 import { searchRoutes } from "./search.routes.js";
 import { taskRoutes } from "./task.routes.js";
 
@@ -33,6 +38,8 @@ export interface RouteDependencies {
   tasks: TaskService;
   /** Búsqueda y dashboard. */
   search: SearchService;
+  /** Teléfonos registrados y avisos de tareas por vencer. */
+  recordatorios: RecordatorioService;
 }
 
 /** Construye las dependencias por defecto (implementaciones reales). */
@@ -50,6 +57,7 @@ export function createRouteDependencies(): RouteDependencies {
     projects: createProjectService(),
     tasks: createTaskService(),
     search: createSearchService(),
+    recordatorios: createRecordatorioService(),
   };
 }
 
@@ -71,6 +79,9 @@ export function registerRoutes(
     prefix: API_PREFIX,
   });
   app.register(taskRoutes({ auth: deps.auth, service: deps.tasks }), {
+    prefix: API_PREFIX,
+  });
+  app.register(recordatorioRoutes({ auth: deps.auth, service: deps.recordatorios }), {
     prefix: API_PREFIX,
   });
   app.register(searchRoutes({ auth: deps.auth, service: deps.search, rateLimits }), {

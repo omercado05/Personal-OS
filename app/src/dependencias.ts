@@ -7,6 +7,7 @@ import { inject, type InjectionKey } from "vue";
 
 import type {
   AuthPuerto,
+  AvisosPuerto,
   BusquedaPuerto,
   ConocimientoPuerto,
   DashboardPuerto,
@@ -24,6 +25,9 @@ import { crearDashboardApi } from "./infraestructura/api/dashboard.api";
 import { crearProyectosApi } from "./infraestructura/api/proyectos.api";
 import { crearTareasApi } from "./infraestructura/api/tareas.api";
 import { crearAuthSupabase } from "./infraestructura/auth/auth-supabase";
+import { avisosNativos } from "./infraestructura/avisos";
+import { huellaNativa } from "./infraestructura/huella";
+import { crearBloqueo, type Bloqueo } from "./ui/acceso/bloqueo";
 
 export interface Dependencias {
   auth: AuthPuerto;
@@ -34,6 +38,10 @@ export interface Dependencias {
   dashboard: DashboardPuerto;
   /** Preferencias del dispositivo (módulos fijados, animaciones…). */
   almacen: AlmacenClaveValor;
+  /** Bloqueo con huella al abrir la app. */
+  bloqueo: Bloqueo;
+  /** Solo en la app de Android. */
+  avisos?: AvisosPuerto;
 }
 
 export const CLAVE_DEPENDENCIAS: InjectionKey<Dependencias> = Symbol("dependencias");
@@ -56,6 +64,7 @@ export interface OpcionesDependencias {
   /** Para los tests: fabrica el puerto de auth sin tocar Supabase. */
   crearAuth?: (url: string, clave: string, almacen: AlmacenClaveValor) => AuthPuerto;
   fetchFn?: typeof fetch;
+  crearAvisos?: typeof avisosNativos;
 }
 
 /** Falla al arrancar, con un mensaje claro, en vez de con un 404 raro en la primera llamada. */
@@ -63,6 +72,18 @@ function requerida(nombre: string, valor: string | undefined): string {
   const limpio = valor?.trim();
   if (!limpio) throw new Error(`Falta la variable ${nombre}: copia app/.env.example a .env.local.`);
   return limpio;
+}
+
+/** Al cerrar sesión, el teléfono deja de recibir los avisos de esa cuenta. */
+function conAvisos(auth: AuthPuerto, avisos: AvisosPuerto): AuthPuerto {
+  return {
+    ...auth,
+    async cerrarSesion() {
+      // Antes de salir, mientras la sesión todavía sirve. Si falla, se sale igual.
+      await avisos.desactivar().catch(() => {});
+      await auth.cerrarSesion();
+    },
+  };
 }
 
 export function crearDependencias(
@@ -77,9 +98,12 @@ export function crearDependencias(
   const auth = (opciones.crearAuth ?? crearAuthSupabase)(supabaseUrl, supabaseClave, almacen);
   // El cliente HTTP pide el token a la sesión de Supabase y la renueva ante un 401.
   const http = crearClienteHttp(apiUrl, auth, opciones.fetchFn);
+  const avisos = (opciones.crearAvisos ?? avisosNativos)(http);
 
   return {
-    auth,
+    auth: avisos ? conAvisos(auth, avisos) : auth,
+    avisos,
+    bloqueo: crearBloqueo(huellaNativa(), almacen, auth),
     tareas: crearTareasApi(http),
     proyectos: crearProyectosApi(http),
     conocimiento: crearConocimientoApi(http),

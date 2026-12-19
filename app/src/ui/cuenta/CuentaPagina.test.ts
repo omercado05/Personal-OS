@@ -25,7 +25,15 @@ function authFalso(): AuthPuerto {
   };
 }
 
-async function montar(auth: AuthPuerto) {
+function bloqueoFalso(opciones: { disponible?: boolean; acepta?: boolean } = {}) {
+  return {
+    disponible: vi.fn(async () => opciones.disponible ?? false),
+    activado: vi.fn(async () => true),
+    cambiar: vi.fn(async () => opciones.acepta ?? true),
+  };
+}
+
+async function montar(auth: AuthPuerto, bloqueo = bloqueoFalso()) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -37,7 +45,7 @@ async function montar(auth: AuthPuerto) {
   const envoltura = mount(CuentaPagina, {
     global: {
       plugins: [router],
-      provide: { [CLAVE_DEPENDENCIAS as symbol]: { auth } as unknown as Dependencias },
+      provide: { [CLAVE_DEPENDENCIAS as symbol]: { auth, bloqueo } as unknown as Dependencias },
     },
     attachTo: document.body,
   });
@@ -152,5 +160,26 @@ describe("CuentaPagina", () => {
 
     expect(auth.cerrarSesion).toHaveBeenCalled();
     expect(router.currentRoute.value.path).toBe("/acceso");
+  });
+});
+
+describe("Cuenta: huella", () => {
+  it("no aparece si el dispositivo no tiene lector", async () => {
+    const { envoltura } = await montar(authFalso());
+    expect(envoltura.find("input[type=checkbox]").exists()).toBe(false);
+  });
+
+  it("se apaga al confirmar la huella y sigue encendida si no se confirma", async () => {
+    for (const acepta of [true, false]) {
+      const bloqueo = bloqueoFalso({ disponible: true, acepta });
+      const { envoltura } = await montar(authFalso(), bloqueo);
+      const casilla = envoltura.get<HTMLInputElement>("input[type=checkbox]");
+      expect(casilla.element.checked).toBe(true);
+      await casilla.setValue(false);
+      await flushPromises();
+      expect(bloqueo.cambiar).toHaveBeenCalledWith(false);
+      expect(casilla.element.checked).toBe(!acepta);
+      envoltura.unmount();
+    }
   });
 });

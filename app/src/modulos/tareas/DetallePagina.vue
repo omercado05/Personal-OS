@@ -18,6 +18,7 @@ import { usarDependencias } from "../../dependencias";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "../../dominio/constantes";
 import type { Tarea } from "../../dominio/modelos";
 import CasillaTarea from "../../ui/animacion/CasillaTarea.vue";
+import { alVolver } from "../../ui/shell/al-volver";
 import { usarAvisoCambio } from "../../ui/shell/cambios-paneles";
 import { volver } from "./navegacion";
 import "./tareas.css";
@@ -83,6 +84,7 @@ const botonesBorrar = [
 ];
 
 onMounted(cargar);
+alVolver(() => void cargar());
 </script>
 
 <template>
